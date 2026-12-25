@@ -1,0 +1,56 @@
+// Turns what Document AI saw in a photo into the text of one page, or of two facing pages.
+
+const NOT_READ_ALOUD = /header|footer|page-number|title|table|image|figure|caption|footnote/i;
+const MARGIN = /header|footer|page-number/i;
+
+const middle = (b) => (b.coordinates.x1 + b.coordinates.x2) / 2;
+const tidy = (t) => t.replace(/(\p{L})-\n(?=\p{Ll})/gu, "$1").replace(/\s+/g, " ").trim();
+const endsSentence = (t) => /[.!?…]["”’')\]]*$/.test(t);
+
+function printedNumber(block) {
+  const text = block.text.trim();
+  const alone = /^\W*(\d{1,4})\W*$/.exec(text);
+  if (alone) return Number(alone[1]);
+  // "4 PLUTARCH'S CAESAR" has its number at the edge. "Chapter 4" does not count.
+  if (/chapter|part|book|volume|section/i.test(text)) return null;
+  const edge = /^(\d{1,4})\s|\s(\d{1,4})$/.exec(text);
+  return edge ? Number(edge[1] ?? edge[2]) : null;
+}
+
+/** The x position of the fold, or null for a single page. */
+function findFold(body, numbers, page) {
+  const wide = page.image_width > page.image_height * 1.1;
+  if (numbers.length < 2 && !wide) return null; // two columns on one page look the same otherwise
+  const byLeft = [...body].sort((a, b) => a.coordinates.x1 - b.coordinates.x1);
+  let reach = -Infinity;
+  for (const b of byLeft) {
+    const { x1, x2 } = b.coordinates;
+    if (reach > 0 && x1 >= reach - page.image_width * 0.02 && x1 > page.image_width * 0.3 && x1 < page.image_width * 0.7) return (reach + x1) / 2;
+    reach = Math.max(reach, x2);
+  }
+  return null;
+}
+
+/** Joins paragraphs, letting a sentence run on across a break. */
+const join = (paragraphs) => paragraphs.reduce((all, p) => (!all ? p : all + (endsSentence(all) || !/^\p{Ll}/u.test(p) ? "\n\n" : " ") + p), "");
+
+export function readResults(results) {
+  const page = results.documents?.[0]?.pages?.[0];
+  const blocks = [...(page?.blocks ?? [])].sort((a, b) => a.reading_order - b.reading_order).filter((b) => b.text?.trim());
+  const body = blocks.filter((b) => !NOT_READ_ALOUD.test(b.layout_tag));
+  const numbers = blocks.filter((b) => MARGIN.test(b.layout_tag)).map((b) => ({ x: middle(b), n: printedNumber(b) })).filter((x) => x.n != null);
+  const text = (list) => join(list.map((b) => tidy(b.text)));
+
+  const fold = page && findFold(body, numbers, page);
+  if (fold == null) return { text: text(body), pages: [{ number: numbers[0]?.n ?? null, from: 0 }] };
+
+  const left = text(body.filter((b) => middle(b) < fold)), right = text(body.filter((b) => middle(b) >= fold));
+  let l = numbers.find((x) => x.x < fold)?.n ?? null, r = numbers.find((x) => x.x >= fold)?.n ?? null;
+  if (l == null && r != null) l = r - 1;
+  if (r == null && l != null) r = l + 1;
+  const both = join([left, right]);
+  return { text: both, pages: [{ number: l, from: 0 }, { number: r, from: both.length - right.length }] };
+}
+
+/** The printed number of the page that holds this character. */
+export const pageAt = (pages, at) => pages.findLast((p) => p.from <= at)?.number ?? null;
