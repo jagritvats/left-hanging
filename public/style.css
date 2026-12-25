@@ -8,7 +8,7 @@ h1, .caller, #captions, #stem { font-family: "Iowan Old Style", Palatino, Georgi
 h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 500; margin: 12vh 0 1rem; }
 .lead { color: var(--dim); margin: 0 0 2.5rem; }
 label:not(.button) { display: block; margin-bottom: .4rem; }
-#title { width: 100%; padding: .8rem .9rem; margin-bottom: 1rem; font: inherit; color: inherit; background: transparent; border: 1px solid #5d766e; border-radius: .5rem; }
+#title, .field { width: 100%; padding: .8rem .9rem; margin-bottom: 1rem; font: inherit; color: inherit; background: transparent; border: 1px solid #5d766e; border-radius: .5rem; }
 #title::placeholder { color: var(--dim); }
 #photo { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .button { display: block; width: 100%; padding: .95rem; text-align: center; font: inherit; font-weight: 600; color: var(--night); background: var(--lamp); border: 0; border-radius: .5rem; cursor: pointer; }

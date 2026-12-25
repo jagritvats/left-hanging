@@ -31,11 +31,12 @@ const stopRing = () => { clearInterval(ringing); navigator.vibrate?.(0); };
 
 async function home(message = "") {
   show("home"); $("error").textContent = message; $("photo").value = "";
-  const last = await fetch("/api/last").then((r) => r.json()).catch(() => null);
+  const last = await fetch("/api/last").then((r) => (r.status === 401 ? location.reload() : r.json())).catch(() => null);
   $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
 }
 home();
+$("form").addEventListener("submit", (e) => e.preventDefault());
 
 $("photo").addEventListener("change", async () => {
   const file = $("photo").files[0];
@@ -46,6 +47,7 @@ $("photo").addEventListener("change", async () => {
     const photo = await asJpeg(file);
     $("shot").src = URL.createObjectURL(photo); show("wait");
     const r = await fetch(`/api/page?title=${encodeURIComponent($("title").value)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: photo });
+    if (r.status === 401) return location.reload();
     const answer = await r.json();
     if (!r.ok) throw new Error(answer.error);
     // The recordings are here before it rings, so the call never stalls.
