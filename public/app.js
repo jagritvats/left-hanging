@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; };
 const audio = new Audio();
-let sound, ringing, frame, call;
+let sound, ringing, frame, call, mic, over, look;
 
 /** Any photo the browser can open, as a JPEG that isn't too big to send. Turned the right way up. */
 async function asJpeg(file) {
@@ -29,7 +29,13 @@ function ring() {
 }
 const stopRing = () => { clearInterval(ringing); navigator.vibrate?.(0); };
 
-function home(message = "") { show("home"); $("error").textContent = message; $("photo").value = ""; }
+async function home(message = "") {
+  show("home"); $("error").textContent = message; $("photo").value = "";
+  const last = await fetch("/api/last").then((r) => r.json()).catch(() => null);
+  $("last").hidden = !last;
+  if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
+}
+home();
 
 $("photo").addEventListener("change", async () => {
   const file = $("photo").files[0];
@@ -42,27 +48,77 @@ $("photo").addEventListener("change", async () => {
     const r = await fetch(`/api/page?title=${encodeURIComponent($("title").value)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: photo });
     const answer = await r.json();
     if (!r.ok) throw new Error(answer.error);
-    // Both recordings are here before it rings, so the call never stalls.
-    for (const c of answer.clips) { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }
-    call = answer;
+    // The recordings are here before it rings, so the call never stalls.
+    await fetchClips(answer.clips);
+    call = answer; look = [];
     for (const c of document.querySelectorAll(".caller")) c.textContent = call.title || "Your book";
     show("ring"); ring(); $("accept").focus();
   } catch (e) { home(e instanceof TypeError ? "Couldn't reach the app. Is it still running?" : e.message); }
 });
 
+const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
+
 $("accept").addEventListener("click", async () => {
-  stopRing(); show("call");
-  const began = Date.now();
+  stopRing(); show("call"); $("captions").replaceChildren();
+  const began = Date.now(), mine = (over = { yes: false });
   try {
-    for (const clip of call.clips) await play(clip, began);
+    // Asked for now, so the question isn't interrupted by a permission box.
+    if (call.asks) mic = await navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null);
+    let clips = call.clips, step = call.asks, you = "";
+    for (;;) {
+      for (const clip of clips) { await play(clip, began, you); if (mine.yes) return; if (clip.name !== "reading") you = ""; }
+      if (!step) break;
+      const heard = await listen(); if (mine.yes) return;
+      $("state").textContent = "…";
+      const r = await fetch(`/api/calls/${call.id}/${step}`, { method: "POST", headers: { "content-type": heard.type }, body: heard.body });
+      const a = await r.json(); if (!r.ok) throw new Error(a.error);
+      await fetchClips(a.clips); if (mine.yes) return;
+      $("turn").hidden = true;
+      you = a.said; clips = a.clips; step = a.next; look = a.look;
+    }
+    fetch(`/api/calls/${call.id}/heard`, { method: "POST" }).catch(() => {});
     hangUp();
-  } catch { home("The sound couldn't play. Try again."); }
+  } catch (e) { if (!mine.yes) { quiet(); home(e instanceof TypeError ? "The call was cut off. Try again." : e.message); } }
 });
 
+/** The reader's turn. Ends after a pause, on "Done talking", or when they type instead. */
+function listen() {
+  $("turn").hidden = false; $("typed").hidden = true; $("words").value = ""; $("done").hidden = $("type").hidden = $("listening").hidden = false; $("state").textContent = "Listening";
+  return new Promise((ok) => {
+    const type = globalThis.MediaRecorder && ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
+    let recorder, timer, finished = false;
+    const finish = (x) => { if (finished) return; finished = true; clearInterval(timer); $("level").style.transform = ""; ok(x); };
+    const typing = () => { clearInterval(timer); if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); } $("listening").hidden = $("done").hidden = $("type").hidden = true; $("typed").hidden = false; $("words").focus(); };
+    $("typed").onsubmit = (e) => { e.preventDefault(); $("typed").hidden = true; $("listening").hidden = false; finish({ type: "text/plain", body: $("words").value }); };
+    $("type").onclick = typing;
+    if (!mic || !type) return typing();
+
+    const parts = [], source = sound.createMediaStreamSource(mic), meter = sound.createAnalyser(), wave = new Float32Array(1024);
+    meter.fftSize = 1024; source.connect(meter);
+    recorder = new MediaRecorder(mic, { mimeType: type });
+    let spoke = 0, loud = 0, floor = 0.01;
+    recorder.ondataavailable = (e) => parts.push(e.data);
+    // Silence is sent as nothing at all, so there's nothing to mishear.
+    recorder.onstop = () => { source.disconnect(); finish({ type, body: spoke ? new Blob(parts, { type }) : new Blob([], { type }) }); };
+    recorder.start();
+    const began = Date.now(), stop = () => { $("state").textContent = "…"; if (recorder.state === "recording") recorder.stop(); };
+    $("done").onclick = () => { spoke ||= 1; stop(); };
+    timer = setInterval(() => {
+      meter.getFloatTimeDomainData(wave);
+      const level = Math.sqrt(wave.reduce((a, x) => a + x * x, 0) / wave.length), now = Date.now();
+      $("level").style.transform = `scale(${1 + Math.min(1.5, level * 12)})`;
+      if (now - began < 300) floor = Math.min(0.03, Math.max(floor, level * 1.5));
+      else if (level > Math.max(0.015, floor)) { loud = now; spoke ||= now; }
+      if (spoke ? now - loud > 1700 : now - began > 9000) stop();
+      if (now - began > 28_000) stop();
+    }, 80);
+  });
+}
+
 /** Plays one recording, with its words appearing about when they are said. */
-function play(clip, began) {
-  const p = document.createElement("span"), words = clip.text.split(" ");
-  $("captions").replaceChildren(p);
+function play(clip, began, you) {
+  const p = document.createElement("span"), said = document.createElement("span"), words = clip.text.split(" ");
+  said.className = "you"; said.textContent = you ? `You: ${you}` : ""; $("captions").replaceChildren(said, p);
   return new Promise((done, fail) => {
     const tick = () => {
       const part = audio.duration ? audio.currentTime / audio.duration : 0, upto = part * clip.text.length;
@@ -78,13 +134,20 @@ function play(clip, began) {
 }
 
 /** The line goes dead: no goodbye, three flat beeps, and the unfinished sentence. */
-function hangUp() {
+function quiet() {
+  if (over) over.yes = true;
   cancelAnimationFrame(frame); audio.onended = audio.onerror = null; audio.pause();
+  mic?.getTracks().forEach((t) => t.stop()); mic = null; $("turn").hidden = true;
+}
+function hangUp() {
+  quiet();
   const t = sound.currentTime + 0.25; for (const d of [0, 0.5, 1]) tone([425], t + d, 0.25, 0.08);
   $("stem").textContent = call.stem;
   $("where").textContent = call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.";
+  $("look").hidden = !look.length;
+  $("look").querySelector("ul").replaceChildren(...look.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   show("dead");
 }
-$("hangup").addEventListener("click", hangUp);
+$("hangup").addEventListener("click", () => { look = []; hangUp(); });
 $("decline").addEventListener("click", () => { stopRing(); home(); });
 $("again").addEventListener("click", () => home());
