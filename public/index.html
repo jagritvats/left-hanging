@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10201d">
+<title>Left Hanging</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>Left Hanging</h1>
+    <p class="lead">Photograph the page where you stopped. Your book will ring, read to you, and hang up mid-sentence.</p>
+    <form id="form">
+      <label for="title">Which book?</label>
+      <input id="title" maxlength="80" autocomplete="off" placeholder="Optional">
+      <label class="button" for="photo">Photograph the page</label>
+      <input id="photo" type="file" accept="image/*">
+    </form>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <section id="wait" hidden>
+    <img id="shot" alt="Your photo of the page">
+    <p role="status">Put the book down. It will ring in a moment.</p>
+  </section>
+
+  <section id="ring" hidden>
+    <p class="who"><span class="caller"></span><small>is calling</small></p>
+    <div class="answer">
+      <button id="decline" class="round red">Decline</button>
+      <button id="accept" class="round green">Answer</button>
+    </div>
+  </section>
+
+  <section id="call" hidden>
+    <p class="who"><span class="caller"></span><small id="clock">0:00</small></p>
+    <p id="captions"></p>
+    <div class="answer"><button id="hangup" class="round red">Hang up</button></div>
+  </section>
+
+  <section id="dead" hidden>
+    <p id="stem"></p>
+    <p id="where" class="lead"></p>
+    <button id="again" class="button">Photograph another page</button>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
