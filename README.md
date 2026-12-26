@@ -44,6 +44,30 @@ The last one makes it public, behind the password. Add `#` and the password to t
 
 To try the build without uploading anything, `npx wrangler@4.177.0 deploy --dry-run`. To see errors as they happen, `npx wrangler@4.177.0 tail`. To take it down, `npx wrangler@4.177.0 delete`, which also deletes the calls and recordings.
 
+## Ring a real phone
+
+The book can also ring your own mobile through [Twilio](https://www.twilio.com). It calls one number, `OWNER_PHONE`, and nothing in a request can change that: an app that rings any number typed into it is a machine for bothering strangers and running up a bill. After signing in with the password, two buttons appear: tonight's call and the next night's, both from the sample story. Anyone with the password can press them, up to ten times a day, one call at a time. A call ends after two minutes at most.
+
+It has been tested only against a pretend Twilio so far. What follows is from Twilio's documentation of 27 December 2026.
+
+1. Sign up at [twilio.com/try-twilio](https://www.twilio.com/try-twilio) with your own mobile number. No card is needed. That number is verified by signing up, and a trial only calls verified numbers in the country you signed up from. India is on the list. The trial lasts 30 days, with 75 minutes of calls.
+2. In the [Console](https://1console.twilio.com/), open Communications > Voice > Overview > Try out Voice, and make their test call to your mobile. Copy the `from` number out of the request it shows: that is your trial number. It is lent to you, and can differ for each number you call.
+3. Under Voice > Settings > Geo permissions, choose India, turn on Low-Risk and save.
+4. Copy the Account SID and Auth Token from the Console's home page, then run these in this folder. Write both numbers with `+` and the country code, without spaces.
+
+       npx wrangler@4.177.0 secret put TWILIO_ACCOUNT_SID
+       npx wrangler@4.177.0 secret put TWILIO_AUTH_TOKEN
+       npx wrangler@4.177.0 secret put TWILIO_FROM
+       npx wrangler@4.177.0 secret put OWNER_PHONE
+
+All four are needed, or the buttons stay hidden. Once a version with this feature is deployed, each `secret put` takes effect at once. `npx wrangler@4.177.0 secret delete OWNER_PHONE` turns it off again. If your app is at another address, change `PUBLIC_URL` in `wrangler.jsonc` and deploy. With `npm run phone`, put the four in `.env` instead.
+
+What you will hear: the call comes from a foreign number, because Twilio can't call India from an Indian one. A trial call may begin with Twilio's own message and ask for a key press; their current pages don't say. Then the book says hello, reads, and the line goes dead in the middle of a sentence. The next night it asks how that sentence ended. Answer after the question and stop: two seconds of quiet ends your turn. It tells you how it has it, reads on, and hangs up again. By phone it asks only that one question.
+
+Twilio does the listening here, in Indian English or Hindi, because a trial account isn't allowed to record. So on these calls your voice goes to Twilio, and the words of your answer to Sarvam to be judged. The app keeps neither.
+
+If a trial refuses the call, the page shows Twilio's code. One of their pages says trials take custom instructions, another that a trial request may set little more than who to call. Upgrading the account removes the doubt, but costs money and needs a number of your own.
+
 ## On another host
 
 Set `APP_PASSWORD` and `HOST=0.0.0.0`, and point `DATA_DIR` at a disk that survives restarts: it holds the calls, the recordings and what was spent today. Run one copy only.
