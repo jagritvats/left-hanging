@@ -3,7 +3,7 @@ import { isBlurry } from "/blur.js";
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; };
 const audio = new Audio();
-let clock, lock, playing = false, blurred, sound, ringing, frame, call, mic, over, look;
+let after = null, clock, lock, playing = false, blurred, sound, ringing, frame, call, mic, over, look;
 
 /** Phones only allow sound that starts from a tap, and take it away again when the camera opens. So every tap wakes it. */
 function wake() {
@@ -41,7 +41,8 @@ function tone(pitches, at, length, volume) {
   }
 }
 function ring() {
-  const once = () => { const t = sound.currentTime; for (const d of [0, 0.6]) tone([400, 450], t + d, 0.4, 0.12); navigator.vibrate?.([400, 200, 400]); };
+  wake();
+  const once = () => { if (sound.state !== "running") return; const t = sound.currentTime; for (const d of [0, 0.6]) tone([400, 450], t + d, 0.4, 0.12); navigator.vibrate?.([400, 200, 400]); };
   once(); ringing = setInterval(once, 3000);
 }
 const stopRing = () => { clearInterval(ringing); navigator.vibrate?.(0); };
@@ -49,11 +50,26 @@ const stopRing = () => { clearInterval(ringing); navigator.vibrate?.(0); };
 async function home(message = "") {
   show("home"); $("error").textContent = message; $("anyway").hidden = true; $("photo").value = "";
   lock?.release().catch(() => {}); lock = null;
-  const last = await fetch("/api/last").then((r) => (r.status === 401 ? location.reload() : r.json())).catch(() => null);
-  $("last").hidden = !last;
+  const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!me) return;
+  const { last } = me;
+  $("form").hidden = me.guest; $("signin").hidden = !me.guest; $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
+  $("score").hidden = !me.asked; $("score").textContent = `You have finished ${me.right} of ${me.asked} sentence${me.asked === 1 ? "" : "s"}.`;
 }
-home();
+/** A call the reader asked for earlier. The notification opens the page, and so may the reader. */
+async function answerRinging() {
+  if ($("home").hidden && $("dead").hidden) return;
+  const waiting = await fetch("/api/ringing").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!waiting || ($("home").hidden && $("dead").hidden)) return;
+  try { await incoming(waiting); } catch (e) { home(e.message); }
+}
+if (location.hash.length > 1) location.replace(`/login${location.hash}`); // a link that carries the password
+else home().then(answerRinging);
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
+navigator.serviceWorker?.addEventListener("message", answerRinging);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) answerRinging(); });
+const lang = () => document.querySelector("[name=lang]:checked").value;
 $("form").addEventListener("submit", (e) => e.preventDefault());
 
 $("photo").addEventListener("change", async () => {
@@ -70,18 +86,33 @@ $("anyway").addEventListener("click", () => send(blurred));
 
 async function send(photo) {
   try {
-    $("shot").src = URL.createObjectURL(photo); show("wait"); stayAwake();
-    const r = await fetch(`/api/page?title=${encodeURIComponent($("title").value)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: photo });
+    $("shot").src = URL.createObjectURL(photo); $("shot").hidden = false; $("soon").textContent = "Put the book down. It will ring in a moment."; show("wait"); stayAwake();
+    const r = await fetch(`/api/page?lang=${lang()}&title=${encodeURIComponent($("title").value)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: photo });
     if (r.status === 401) return location.reload();
     const answer = await r.json();
     if (!r.ok) throw new Error(answer.error);
-    // The recordings are here before it rings, so the call never stalls.
-    await fetchClips(answer.clips);
-    call = answer; look = [];
-    for (const c of document.querySelectorAll(".caller")) c.textContent = call.title || "Your book";
-    session("playback"); show("ring"); ring(); $("accept").focus();
+    await incoming(answer);
   } catch (e) { home(e instanceof TypeError ? "Lost the connection. Keep this page open until it rings, and try again." : e.message); }
 }
+
+async function incoming(next) {
+  // The recordings are here before it rings, so the call never stalls.
+  await fetchClips(next.clips);
+  call = next; look = []; after = null;
+  for (const c of document.querySelectorAll(".caller")) c.textContent = call.title || "Your book";
+  session("playback"); stopRing(); show("ring"); ring(); $("accept").focus();
+}
+
+async function sample(night, speaks) {
+  try {
+    $("shot").hidden = true; $("soon").textContent = night === 1 ? "You left this book open last night. It will ring in a moment." : "It is the next night. It will ring in a moment."; show("wait"); stayAwake();
+    const r = await fetch(`/api/sample?lang=${speaks}&night=${night}`, { method: "POST" }), answer = await r.json();
+    if (!r.ok) throw new Error(answer.error);
+    await incoming(answer);
+  } catch (e) { home(e instanceof TypeError ? "Lost the connection. Try again." : e.message); }
+}
+$("sample").addEventListener("click", () => sample(1, lang()));
+$("tomorrow").addEventListener("click", () => sample(2, call.lang));
 
 const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
 
@@ -119,7 +150,7 @@ $("accept").addEventListener("click", async () => {
       $("turn").hidden = true;
       you = a.said; clips = a.clips; step = a.next; look = a.look;
     }
-    fetch(`/api/calls/${call.id}/heard`, { method: "POST" }).catch(() => {});
+    after = fetch(`/api/calls/${call.id}/heard`, { method: "POST" }).then((r) => r.json()).catch(() => null);
     hangUp();
   } catch (e) { if (!mine.yes) { quiet(); home(e instanceof TypeError ? "The call was cut off. Try again." : e.message); } }
 });
@@ -216,8 +247,42 @@ function hangUp() {
   $("where").textContent = call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.";
   $("look").hidden = !look.length;
   $("look").querySelector("ul").replaceChildren(...look.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+  $("book").hidden = $("tomorrow").hidden = $("later").hidden = true; $("pagetext").hidden = true; $("turnpage").hidden = false; $("set").textContent = "";
   show("dead");
+  const ended = call;
+  after?.then((r) => {
+    if (!r || call !== ended) return;
+    if (r.text) { $("turnpage").textContent = `Turn to page ${call.page}`; $("book").hidden = false; pageText = r.text; }
+    $("tomorrow").hidden = call.sample !== 1; $("later").hidden = false;
+  });
 }
-$("hangup").addEventListener("click", () => { look = []; hangUp(); });
+let pageText = "";
+$("turnpage").addEventListener("click", () => {
+  const at = pageText.indexOf(call.stem) + call.stem.length, stop = /[.!?।]/.exec(pageText.slice(at)), end = at + (stop ? stop.index + 1 : 0);
+  $("pagetext").replaceChildren(pageText.slice(0, at), Object.assign(document.createElement("mark"), { textContent: pageText.slice(at, end).trim() }), pageText.slice(end));
+  $("pagetext").insertBefore(document.createTextNode(" "), $("pagetext").querySelector("mark"));
+  $("turnpage").hidden = true; $("pagetext").hidden = false;
+});
+
+const at9 = (hour, day) => { const d = new Date(); d.setDate(d.getDate() + day); d.setHours(hour, 0, 0, 0); return d.getTime(); };
+const TIMES = { minute: () => Date.now() + 60_000, evening: () => (at9(21, 0) > Date.now() ? at9(21, 0) : at9(21, 1)), morning: () => at9(9, 1) };
+$("later").addEventListener("click", async (e) => {
+  const pick = e.target.dataset?.in; if (!pick) return;
+  const say = (t) => { $("set").textContent = t; };
+  if (!("PushManager" in window) || !("Notification" in window)) return say(/iPhone|iPad/.test(navigator.userAgent) ? "On an iPhone, add this page to your Home Screen first and open it from there." : "This browser can't be rung.");
+  try {
+    if (await Notification.requestPermission() !== "granted") return say("Your phone is blocking notifications from this page, so it can't ring.");
+    say("…");
+    const sw = await navigator.serviceWorker.ready, { key } = await (await fetch("/api/ring")).json();
+    const sub = (await sw.pushManager.getSubscription()) ?? await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const when = TIMES[pick](), r = await fetch("/api/ring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: when, endpoint: sub.endpoint }) }), a = await r.json();
+    say(r.ok ? `It will ring ${pick === "minute" ? "in a minute. Lock your phone and wait." : `${new Date(when).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" })}.`}` : a.error);
+  } catch { say("It couldn't be set. Try again."); }
+});
+$("forget").addEventListener("click", async () => {
+  const r = await fetch("/api/forget", { method: "POST" }).then((x) => x.json().then((j) => (x.ok ? j : null))).catch(() => null);
+  if (r) { $("title").value = ""; await home(); } $("forgot").textContent = r ? "Deleted." : "That didn't work. Try again.";
+});
+$("hangup").addEventListener("click", () => { look = []; after = null; hangUp(); });
 $("decline").addEventListener("click", () => { stopRing(); home(); });
 $("again").addEventListener("click", () => home());

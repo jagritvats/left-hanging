@@ -38,7 +38,7 @@ test("the next night it asks, listens, answers and reads on", async (t) => {
   const one = await (await s.send("The Lamp")).json(); assert.equal(one.asks, null);
   assert.equal((await (await s.send("The Lamp")).json()).asks, null, "a call nobody heard isn't asked about");
   assert.equal((await post(`/api/calls/${one.id}/ending`)).status, 409);
-  await post(`/api/calls/${one.id}/heard`); assert.equal((await (await fetch(s.base + "/api/last")).json()).page, 12);
+  await post(`/api/calls/${one.id}/heard`); assert.equal((await (await fetch(s.base + "/api/me")).json()).last.page, 12);
   assert.equal((await (await s.send("Another book")).json()).asks, null, "another book starts afresh");
   const raw = await (await s.send("the lamp")).text(), two = JSON.parse(raw);
   assert.equal(two.asks, "ending"); assert.ok(!raw.includes("footprints") && !raw.includes("polished"), "the browser was told an answer"); assert.match(two.clips[0].text, /finish my sentence\./);

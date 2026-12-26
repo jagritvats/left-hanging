@@ -20,7 +20,7 @@ export function settlePage(ideas, first = {}, second = {}) {
 
 /** Names on the page, to help the listening spell them. Never a word that is part of an answer, or it would hear what it hopes to hear. */
 export function namesOn(text, answers) {
-  const key = (w) => w.toLowerCase().replace(/['’]s$/, "").replace(/[^\p{L}\p{N}]/gu, ""), secret = new Set(answers.join(" ").split(/\s+/).map(key)), names = new Set();
+  const key = (w) => w.toLowerCase().replace(/['’]s$/, "").replace(/[^\p{L}\p{M}\p{N}]/gu, ""), secret = new Set(answers.join(" ").split(/\s+/).map(key)), names = new Set();
   for (const m of text.matchAll(/(?<=[\p{Ll},;] )\p{Lu}\p{Ll}{2,}/gu)) if (!secret.has(key(m[0]))) names.add(m[0]);
   return [...names].slice(0, 30);
 }

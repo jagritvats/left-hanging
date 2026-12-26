@@ -5,7 +5,7 @@ const MARGIN = /header|footer|page-number/i;
 
 const middle = (b) => (b.coordinates.x1 + b.coordinates.x2) / 2;
 const tidy = (t) => t.replace(/(\p{L})-\n(?=\p{Ll})/gu, "$1").replace(/\s+/g, " ").trim();
-const endsSentence = (t) => /[.!?…]["”’')\]]*$/.test(t);
+const endsSentence = (t) => /[.!?…।॥]["”’')\]]*$/.test(t);
 
 function printedNumber(block) {
   const text = block.text.trim();

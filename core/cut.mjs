@@ -2,13 +2,13 @@
 
 export const LENGTH = { min: 25, max: 140 }; // words read aloud on a first call, about a minute at most
 
-const SMALL = new Set("a an the of to in on at by for from with into upon as and or but nor so if that which who whom whose than then when while is are was were be been being am had has have do did does not no it its he him his she her they them their we us our you your i me my this these those there here all any some very would could should will shall may might must can".split(" "));
-const LEANS = new Set("a an the of to by with but was were had that because found only and into his her their for".split(" "));
+const SMALL = new Set("a an the of to in on at by for from with into upon as and or but nor so if that which who whom whose than then when while is are was were be been being am had has have do did does not no it its he him his she her they them their we us our you your i me my this these those there here all any some very would could should will shall may might must can का की के को से में पर ने कि और या तो भी ही है हैं था थी थे हो हुआ हुई हुए एक यह वह ये वे इस उस इन उन जो न नहीं कर गया गई गए मैं हम आप तुम अपने अपनी अपना".split(" "));
+const LEANS = new Set("a an the of to by with but was were had that because found only and into his her their for का की के को से में ने कि और पर सिर्फ़ किसी उसके उसकी उसका अपने अपनी".split(" "));
 const ABBREVIATED = /(?:\b(?:Mr|Mrs|Ms|Dr|St|Rev|Hon|Prof|Capt|Col|Gen|Lt|Sr|Jr|vs|etc|No|Vol|Ch)|\b[A-Z])\.$/;
 
-const key = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const pauses = (w) => /[,;:.!?…—–]["”’')\]]*$/.test(w);
-const finished = (t) => /[.!?…]["”’')\]]*$/.test(t);
+const key = (w) => w.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+const pauses = (w) => /[,;:.!?…।॥—–]["”’')\]]*$/.test(w);
+const finished = (t) => /[.!?…।॥]["”’')\]]*$/.test(t);
 
 export const wordsOf = (text) => [...text.matchAll(/[^\s—–]+[—–]*|[—–]+/g)].map((m) => ({ raw: m[0], key: key(m[0]), start: m.index, end: m.index + m[0].length }));
 

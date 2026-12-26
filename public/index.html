@@ -6,15 +6,21 @@
 <meta name="theme-color" content="#10201d">
 <title>Left Hanging</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="description" content="Your book rings, reads to you, and hangs up mid-sentence.">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main>
   <section id="home">
     <h1>Left Hanging</h1>
-    <p class="lead">Photograph the page where you stopped. Your book will ring, read to you, and hang up mid-sentence.</p>
+    <p class="lead">Your book rings, reads to you, and hangs up mid-sentence. The next night it asks how that sentence ended.</p>
+    <fieldset id="langs"><legend>The book speaks</legend><label><input type="radio" name="lang" value="en" checked> English</label><label lang="hi"><input type="radio" name="lang" value="hi"> हिन्दी</label></fieldset>
+    <div id="try"><button id="sample" class="button">Try it with our page</button><p class="note">No book needed. Two short calls, about three minutes.</p></div>
     <p id="last" hidden></p>
-    <form id="form">
+    <form id="form" hidden>
+      <h2>Or use your own book</h2>
       <label for="title">Which book?</label>
       <input id="title" maxlength="80" autocomplete="off" placeholder="Optional">
       <label class="button" for="photo">Photograph the page</label>
@@ -22,11 +28,14 @@
     </form>
     <p id="error" role="alert"></p>
     <button id="anyway" class="quiet" hidden>Use it anyway</button>
+    <p id="score" class="note" hidden></p>
+    <p id="signin" class="note" hidden>Have the password? <a href="/login">Use your own book</a>.</p>
+    <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
 
   <section id="wait" hidden>
     <img id="shot" alt="Your photo of the page">
-    <p role="status">Put the book down. It will ring in a moment.</p>
+    <p id="soon" role="status">Put the book down. It will ring in a moment.</p>
   </section>
 
   <section id="ring" hidden>
@@ -53,7 +62,10 @@
     <p id="stem"></p>
     <p id="where" class="lead"></p>
     <div id="look" hidden><p>Worth another look, from last time:</p><ul></ul></div>
-    <button id="again" class="button">Photograph another page</button>
+    <div id="book" hidden><button id="turnpage" class="button"></button><p id="pagetext" hidden></p></div>
+    <button id="tomorrow" class="button" hidden>Skip to tomorrow’s call</button>
+    <div id="later"><p>Shall it ring you?</p><div class="pair"><button class="quiet" data-in="minute">In a minute</button><button class="quiet" data-in="evening">Tonight at 9</button><button class="quiet" data-in="morning">Tomorrow at 9</button></div><p id="set" role="status"></p></div>
+    <button id="again" class="quiet">Back to the start</button>
   </section>
 </main>
 <script type="module" src="/app.js"></script>

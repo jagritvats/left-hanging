@@ -23,13 +23,14 @@ async function start(t, options = {}) {
 }
 const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
 
-test("nothing works and nothing is spent without the password", async (t) => {
+test("without the password there is only the sample, and no photo is read", async (t) => {
   const s = await start(t, { password: "correct horse" });
-  assert.match(await (await s.go("/")).text(), /Password/);
-  for (const p of ["/app.js", "/api/last", "/voice/00000000000000000000000000000000.mp3"]) assert.equal((await s.go(p)).status, 401, p);
+  const first = await s.go("/"), guest = cookieOf(first); assert.match(await (await s.go("/login")).text(), /Password/);
+  assert.equal((await s.go("/", { cookie: guest })).headers.get("set-cookie"), null, "a guest stays the same guest"); assert.equal((await s.page(guest)).status, 403);
+  for (const p of ["/api/me", "/voice/00000000000000000000000000000000.mp3"]) assert.equal((await s.go(p)).status, 401, p);
   for (const p of ["/icon.svg", "/favicon.ico"]) assert.equal((await s.go(p)).headers.get("content-type"), "image/svg+xml", p);
   assert.equal((await s.page()).status, 401); assert.equal((await s.login("wrong")).status, 401); assert.equal((await s.go("/api/login", { method: "POST", body: "{" })).status, 401); assert.equal(s.photos(), 0);
-  const ok = await s.login("correct horse"); assert.equal(ok.status, 200); assert.match(ok.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/); assert.ok(!ok.headers.get("set-cookie").includes("Secure"));
+  const ok = await s.login("correct horse"); assert.equal(ok.status, 200); assert.match(ok.headers.get("set-cookie"), /HttpOnly; SameSite=Lax/); assert.ok(!ok.headers.get("set-cookie").includes("Secure"));
   assert.match((await s.login("correct horse", { "x-forwarded-proto": "https" })).headers.get("set-cookie"), /Secure/);
   assert.equal((await s.page(cookieOf(ok))).status, 200);
 });
@@ -42,13 +43,16 @@ test("a forged, altered or old cookie is refused", () => {
 test("guessing is stopped, even the right guess, until the wait is over", () => {
   let now = 1e12; const door = createDoor({ password: "correct horse", store: diskStore(dir()), now: () => now }), req = { headers: {} };
   for (let i = 0; i < 10; i++) assert.equal(door.enter("no", req).refused, "wrong"); assert.equal(door.enter("correct horse", req).refused, "wait");
+  const from = (ip, remoteAddress = "127.0.0.1") => ({ headers: { "cf-connecting-ip": ip }, socket: { remoteAddress } });
+  assert.ok(door.enter("correct horse", from("203.0.113.9")).cookie, "someone else is not kept out");
+  for (let i = 0; i < 10; i++) door.enter("no", from(`203.0.113.${i}`, "198.51.100.7")); assert.equal(door.enter("correct horse", from("203.0.113.99", "198.51.100.7")).refused, "wait", "a header from outside is not believed");
   now += 16 * 60_000; assert.ok(door.enter("correct horse", req).cookie);
 });
 test("each reader has their own calls", async (t) => {
   const s = await start(t, { password: "correct horse" }), a = cookieOf(await s.login("correct horse")), b = cookieOf(await s.login("correct horse"));
   const { id } = await (await s.page(a)).json(), heard = (cookie) => s.go(`/api/calls/${id}/heard`, { method: "POST", cookie });
   assert.equal((await heard(b)).status, 404); assert.equal((await heard(a)).status, 200);
-  assert.ok(await (await s.go("/api/last", { cookie: a })).json()); assert.equal(await (await s.go("/api/last", { cookie: b })).json(), null);
+  const last = async (cookie) => (await (await s.go("/api/me", { cookie })).json()).last; assert.ok(await last(a)); assert.equal(await last(b), null);
 });
 test("without a password, only this computer is answered", async (t) => {
   const s = await start(t), status = await new Promise((ok) => http.get(s.base, { headers: { host: "somewhere.trycloudflare.com" } }, (r) => { r.resume(); ok(r.statusCode); }));

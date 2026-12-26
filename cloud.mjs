@@ -11,6 +11,7 @@ const cloudStore = (sql) => {
     has: (name) => sql.exec("SELECT 1 FROM files WHERE name = ?", name).toArray().length > 0,
     get(name) { const [row] = sql.exec("SELECT data FROM files WHERE name = ?", name).toArray(); return row ? Buffer.from(row.data) : null; },
     put(name, data) { sql.exec("INSERT OR REPLACE INTO files (name, data) VALUES (?, ?)", name, new Uint8Array(Buffer.from(data))); },
+    remove: (name) => { sql.exec("DELETE FROM files WHERE name = ?", name); },
     list: (folder) => sql.exec("SELECT name FROM files WHERE name >= ? AND name < ?", `${folder}/`, `${folder}0`).toArray().map((r) => r.name.slice(folder.length + 1)), // "0" comes right after "/"
   };
 };
@@ -18,12 +19,14 @@ const cloudStore = (sql) => {
 export class Book extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    const store = cloudStore(ctx.storage.sql), budget = createBudget({ perDay: Number(env.DAILY_BUDGET), store });
+    const store = cloudStore(ctx.storage.sql), budget = createBudget({ perDay: Number(env.DAILY_BUDGET), store }), guests = createBudget({ perDay: Number(env.GUEST_BUDGET) || 0, store, folder: "guests" });
     sarvam.countAgainst(budget);
     const page = async (name) => Buffer.from(await (await env.ASSETS.fetch(`https://pages/${name}`)).arrayBuffer());
-    this.app = createApp({ ...sarvam, voiceName: sarvam.VOICE, store, page, budget, password: env.APP_PASSWORD });
+    this.app = createApp({ ...sarvam, store, page, budget, guests, password: env.APP_PASSWORD, onRing: (at) => this.wakeAt(at) });
     this.app.listen(0); // not a real port, only how a request finds this app
   }
+  async wakeAt(at) { const set = await this.ctx.storage.getAlarm(); if (set === null || at < set) await this.ctx.storage.setAlarm(at); }
+  async alarm() { const next = await this.app.ringDue(); if (next !== null) await this.wakeAt(next); }
   fetch(request) { return handleAsNodeRequest(this.app.address().port, request); }
 }
 
