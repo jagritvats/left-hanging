@@ -4,6 +4,8 @@ Photograph the page where you stopped reading. The book phones you, reads a litt
 
 Next time it rings, it asks how that sentence ended and what else was on the page. Then it reads on, and hangs up again.
 
+It speaks English, Hindi or Hinglish, and you can answer in any of them, whichever it speaks. A Hinglish page may be printed in English letters or in Devanagari. `node --env-file=.env eval/marking.mjs` checks that it marks answers fairly in all three, for about Rs 0.30.
+
 Needs Node 22 or newer and a [Sarvam](https://sarvam.ai) key. Nothing to install.
 
     cp .env.example .env    # then put your key in .env
