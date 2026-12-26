@@ -41,7 +41,7 @@ label:not(.button) { display: block; margin-bottom: .4rem; }
 #look { color: var(--dim); margin-bottom: 2rem; } #look p { margin: 0 0 .5rem; } #look ul { margin: 0; padding-left: 1.2rem; color: var(--paper); }
 h2 { font-size: 1.0625rem; font-weight: 600; margin: 2.5rem 0 1rem; }
 .note { color: var(--dim); font-size: .95rem; margin: .75rem 0 0; } a { color: var(--lamp); }
-#langs { display: flex; gap: 1.5rem; border: 0; padding: 0; margin: 0 0 1.25rem; } #langs legend { float: left; margin-right: 1.5rem; padding: 0; color: var(--dim); } #langs label { margin: 0; } #langs input { accent-color: var(--lamp); }
+#langs { display: flex; gap: 1.5rem; border: 0; padding: 0; margin: 0 0 1.25rem; } #langs legend { padding: 0; color: var(--dim); } #langs label { margin: 0; white-space: nowrap; } #langs input { accent-color: var(--lamp); }
 #privacy { margin-top: 2rem; color: var(--dim); font-size: .95rem; } #privacy summary { cursor: pointer; }
 #pagetext { font: 1.2rem/1.6 "Iowan Old Style", Palatino, Georgia, serif; } #pagetext mark { color: var(--night); background: var(--lamp); padding: 0 .15em; }
 #dead > * { flex: none; } #dead .button { margin-bottom: 1rem; } #later { margin: 1rem 0 1.5rem; } #later > p { margin: 0 0 .75rem; color: var(--dim); text-align: center; } #later .pair { flex-wrap: wrap; } #set { min-height: 1.5rem; margin-top: .75rem !important; }

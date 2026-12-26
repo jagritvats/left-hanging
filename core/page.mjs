@@ -7,6 +7,12 @@ const middle = (b) => (b.coordinates.x1 + b.coordinates.x2) / 2;
 /** Lines into one paragraph. A Hindi word keeps its hyphen, since most are printed with one. Old print puts a space or a bar where the danda goes, and numbers its verses. */
 const tidy = (t) => t.replace(/(\p{L})-\n(?=\p{Ll})/gu, "$1").replace(/([\u0900-\u097f]-)\n(?=[\u0900-\u097f])/g, "$1").replace(/\s+/g, " ")
   .replace(/(?<=[\u0900-\u097f]["”’')]?) ?(\|\|?)/g, (_, bar) => (bar === "|" ? "।" : "॥")).replace(/ +(?=[।॥])/g, "").replace(/॥ ?[\d०-९]+ ?॥/g, "॥").trim();
+/** What a text is written in: "hi" for Devanagari, "hin" for Hindi in English letters, or "en" for the rest. */
+export function tongueOf(text) {
+  if (/[\u0904-\u0939]/.test(text)) return "hi";
+  const hindi = text.match(/\b(hai|hain|tha|thi|hoon|ka|ki|ke|ko|ne|se|mein|aur|nahin|nahi|kya|woh|yeh|gaya|gayi|gaye|raha|rahi|rahe|kar|kiya|kiye|diya|di|liya|liye)\b/gi) ?? [];
+  return hindi.length >= text.split(/\s+/).length / 10 ? "hin" : "en";
+}
 const endsSentence = (t) => /[.!?…।॥]["”’')\]]*$/.test(t);
 
 function printedNumber(block) {
