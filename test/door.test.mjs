@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { createApp } from "../server.mjs";
+import { diskStore } from "../lib/disk.mjs";
 import { createBudget, OverBudget } from "../lib/budget.mjs";
 import { createDoor } from "../lib/door.mjs";
 import * as sarvam from "../lib/sarvam.mjs";
@@ -33,13 +34,13 @@ test("nothing works and nothing is spent without the password", async (t) => {
   assert.equal((await s.page(cookieOf(ok))).status, 200);
 });
 test("a forged, altered or old cookie is refused", () => {
-  let now = 1e12; const door = createDoor({ password: "correct horse", data: dir(), now: () => now }), req = (cookie) => ({ headers: { cookie } });
+  let now = 1e12; const door = createDoor({ password: "correct horse", store: diskStore(dir()), now: () => now }), req = (cookie) => ({ headers: { cookie } });
   const c = door.enter("correct horse", req()).cookie.split(";")[0]; assert.ok(door.reader(req(c)));
   assert.equal(door.reader(req(c.replace(/reader=./, "reader=z"))), null); assert.equal(door.reader(req("reader=me.9999999999999.x")), null); assert.equal(door.reader(req("reader=..")), null);
   now += 31 * 86_400_000; assert.equal(door.reader(req(c)), null);
 });
 test("guessing is stopped, even the right guess, until the wait is over", () => {
-  let now = 1e12; const door = createDoor({ password: "correct horse", data: dir(), now: () => now }), req = { headers: {} };
+  let now = 1e12; const door = createDoor({ password: "correct horse", store: diskStore(dir()), now: () => now }), req = { headers: {} };
   for (let i = 0; i < 10; i++) assert.equal(door.enter("no", req).refused, "wrong"); assert.equal(door.enter("correct horse", req).refused, "wait");
   now += 16 * 60_000; assert.ok(door.enter("correct horse", req).cookie);
 });
@@ -55,17 +56,17 @@ test("without a password, only this computer is answered", async (t) => {
 });
 
 test("money is set aside before it is spent, and a restart remembers", () => {
-  const at = dir(), day = () => "2026-12-25", b = createBudget({ perDay: 10, dir: at, day }), settle = b.hold(6);
+  const at = diskStore(dir()), day = () => "2026-12-25", b = createBudget({ perDay: 10, store: at, day }), settle = b.hold(6);
   assert.throws(() => b.hold(5), OverBudget); settle(2); settle(2); assert.equal(b.spent(), 2); b.hold(8)(8);
-  assert.throws(() => createBudget({ perDay: 10, dir: at, day }).need(0.01), OverBudget);
-  assert.equal(createBudget({ perDay: 10, dir: at, day: () => "2026-12-26" }).spent(), 0);
+  assert.throws(() => createBudget({ perDay: 10, store: at, day }).need(0.01), OverBudget);
+  assert.equal(createBudget({ perDay: 10, store: at, day: () => "2026-12-26" }).spent(), 0);
 });
 test("a call isn't started unless there's enough to finish it", async (t) => {
-  const s = await start(t, { budget: createBudget({ perDay: 5, dir: dir() }) }), r = await s.page();
+  const s = await start(t, { budget: createBudget({ perDay: 5, store: diskStore(dir()) }) }), r = await s.page();
   assert.equal(r.status, 429); assert.match((await r.json()).error, /tomorrow/); assert.equal(s.photos(), 0);
 });
 test("every kind of Sarvam call is counted, and refused calls are free", async (t) => {
-  const real = globalThis.fetch, b = createBudget({ perDay: 100, dir: dir() }); t.after(() => { globalThis.fetch = real; sarvam.countAgainst(null); }); sarvam.countAgainst(b);
+  const real = globalThis.fetch, b = createBudget({ perDay: 100, store: diskStore(dir()) }); t.after(() => { globalThis.fetch = real; sarvam.countAgainst(null); }); sarvam.countAgainst(b);
   let reply = {}, status = 200; globalThis.fetch = async () => new Response(JSON.stringify(reply), { status });
   const cost = async (f) => { const before = b.spent(); await f().catch(() => {}); return Number((b.spent() - before).toFixed(4)); };
   reply = { audios: ["AA=="] }; assert.equal(await cost(() => sarvam.speak("x".repeat(1000))), 2.36);
