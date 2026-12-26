@@ -50,3 +50,19 @@ test("what can't be used is refused before any voice is paid for, and guests may
   const s = await start(t), go = await s.reader(); for (const quote of ["Too short.", "", null, 7, { a: 1 }, "word ".repeat(400), "a ".repeat(12)]) assert.equal((await go("/api/quote", { quote })).status, 422, String(quote).slice(0, 20));
   assert.equal((await go("/api/quote", "null")).status, 422); assert.equal((await go("/api/quote", "x".repeat(30_000))).status, 422); assert.equal((await (await s.guest())("/api/quote", { quote: QUOTE })).status, 403); assert.equal(s.said.length, 0);
 });
+
+test("the sample shelf complains to a guest, in lines that are paid for once, and never asks about it later", async (t) => {
+  const s = await start(t), go = await s.guest(), r = await go("/api/shelf/sample", { lang: "en", title: "Mine", added: "2001-01-01" }); assert.equal(r.status, 200);
+  assert.match(r.json.clips[0].text, /Moby Dick\. You added me on 14 March 2019\. I've been very patient\./); assert.equal(r.json.asks, null); assert.ok(r.json.clips[1].text.endsWith(r.json.stem)); assert.doesNotMatch(r.json.stem, /[.,!?]$/);
+  assert.equal((await go(`/api/calls/${r.json.id}/heard`, "")).text, "null"); assert.equal((await go("/api/me")).json.calls, 0); assert.equal((await go("/api/ring", { at: Date.now() + 60_000, endpoint: "https://fcm.googleapis.com/fcm/send/abc" })).status, 409);
+  assert.match((await go("/api/shelf/sample", { lang: "hin" })).json.clips[0].text, /चंद्रकांता।.*14 मार्च 2019/); const paid = s.said.length; await (await s.guest())("/api/shelf/sample", { lang: "hi" }); assert.equal(s.said.length, paid);
+});
+test("a real shelf needs the password, a title and a real date", async (t) => {
+  const s = await start(t); assert.equal((await (await s.guest())("/api/shelf", { title: "Emma", added: "2019-03-14" })).status, 403);
+  const go = await s.reader(), r = await go("/api/shelf", { title: "Emma", added: "2020-01-02", lang: "en" }); assert.match(r.json.clips[0].text, /Emma\. You added me on 2 January 2020/); assert.equal((await go("/api/me")).json.last, null); s.said.length = 0;
+  for (const ask of [{}, { title: "Emma" }, { title: "", added: "2020-01-02" }, { title: "Emma", added: "2020-13-02" }, { title: { a: 1 }, added: "2020-01-02" }, { title: "Emma", added: ["2020-01-02x"] }]) assert.equal((await go("/api/shelf", ask)).status, 422, JSON.stringify(ask)); assert.equal(s.said.length, 0);
+});
+test("a day that is nearly spent refuses a reader's own calls, but not a line already recorded", async (t) => {
+  const { createBudget } = await import("../lib/budget.mjs"), { diskStore } = await import("../lib/disk.mjs"), s = await start(t, { budget: createBudget({ perDay: 1, store: diskStore(mkdtempSync(path.join(os.tmpdir(), "lh-"))) }) }), go = await s.reader();
+  assert.equal((await go("/api/shelf", { title: "Emma", added: "2020-01-02" })).status, 429); assert.equal((await go("/api/quote", { quote: QUOTE })).status, 429); assert.equal((await go("/api/shelf/sample", { lang: "en" })).status, 200);
+});

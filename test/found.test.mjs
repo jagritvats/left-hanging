@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MOST, readClippings, readHighlight, trimTo } from "../public/found.js";
+import { MOST, readClippings, readCsv, readHighlight, readShelf, SAMPLE_SHELF, trimTo } from "../public/found.js";
 
 const kindle = (title, by, quote) => `I thought of you when I read this quote from "${title}" by ${by} -\n\n"${quote}"\n\nStart reading this book for free: https://a.co/d/abc123`;
 test("a highlight shared from Kindle", () => {
@@ -30,3 +30,18 @@ test("equals signs inside a highlight don't end it, and a cut-off or wrong file 
   assert.equal(readClippings(clip("A (B)", "-", "x ========== y"))[0].quote, "x ========== y"); assert.equal(readClippings("A (B)\n- meta\n\nNo last line of equals signs")[0].quote, "No last line of equals signs"); assert.equal(readClippings(clip("(Only Brackets)", "-", "x"))[0].title, "(Only Brackets)");
   for (const x of ["", "==========", "\n\n", "hello", undefined]) assert.deepEqual(readClippings(x), []); assert.equal(readClippings(clip("Cafe\u0301 (Z)", "-", "e\u0301"))[0].title, "Caf\u00e9");
 });
+
+test("a CSV with commas, quotes and line breaks inside its fields", () => {
+  assert.deepEqual(readCsv('\uFEFFa,"b ""c"", d","e\r\nf"\r\n,,\r\n\r\n"",x"y,"z"'), [["a", 'b "c", d', "e\r\nf"], ["", "", ""], ["", 'x"y', "z"]]);
+  assert.deepEqual(readCsv("a,b"), [["a", "b"]]); assert.deepEqual(readCsv("a,\n"), [["a", ""]]); assert.deepEqual(readCsv('"never closed, \n x'), [["never closed, \n x"]]); assert.deepEqual(readCsv(""), []); assert.deepEqual(readCsv("a\rb"), [["a"], ["b"]]);
+});
+const HEAD = 'Book Id,Title,Author,ISBN,My Rating,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review';
+test("the oldest book still to be read, from a Goodreads export", () => {
+  const shelf = readShelf([HEAD, '1,"Emma","Jane Austen","=""0141439580""",5,2018/02/01,2017/01/01,,read,"Loved it,\nto-read,2001/01/01"', '2,"The Fellowship of the Ring (The Lord of the Rings, #1)",J.R.R. Tolkien,"=""""",0,,2019/03/14,to-read,to-read,', '3,No Date,X,,0,,,to-read,to-read,', '4,Bad Date,X,,0,,2019/02/31,to-read,to-read,', "5,Short", '6,"Later (Penguin)",X,,0,,2020/3/4,"to-read, gifts",to-read,'].join("\r\n"));
+  assert.deepEqual(shelf, [{ title: "The Fellowship of the Ring", author: "J.R.R. Tolkien", added: "2019-03-14" }, { title: "Later (Penguin)", author: "X", added: "2020-03-04" }]);
+});
+test("columns are found by name, and another file is not a shelf", () => {
+  assert.equal(readShelf("Exclusive Shelf,Date Added,Title\nto-read,2020/01/02,Emma")[0].title, "Emma"); assert.deepEqual(readShelf(HEAD), []);
+  for (const x of ["", "Title,Author\nEmma,Austen", "<html>", undefined]) assert.equal(readShelf(x), null);
+});
+test("the sample shelf is read like any other", () => { assert.deepEqual([readShelf(SAMPLE_SHELF.en)[0].title, readShelf(SAMPLE_SHELF.hi)[0].title], ["Moby Dick", "चंद्रकांता"]); for (const l of ["en", "hi"]) assert.equal(readShelf(SAMPLE_SHELF[l])[0].added, "2019-03-14"); });

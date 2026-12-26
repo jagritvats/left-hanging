@@ -1,6 +1,6 @@
 // The other ways a book can find you.
 import { lang, summon } from "/app.js";
-import { readClippings, readHighlight, trimTo } from "/found.js";
+import { readClippings, readHighlight, readShelf, trimTo } from "/found.js";
 
 const $ = (id) => document.getElementById(id), SOON = "Leave the phone alone for a moment.";
 $("stray").addEventListener("click", () => summon("/api/stray", { lang: lang(), night: 1 }, SOON));
@@ -33,6 +33,14 @@ function listClips() {
   }));
 }
 $("clipbook").addEventListener("change", listClips);
+
+$("sampleshelf").addEventListener("click", () => summon("/api/shelf/sample", { lang: lang() }, "A made-up shelf. The book that has waited longest is looking for your number."));
+$("shelffile").addEventListener("change", async () => {
+  const file = $("shelffile").files[0]; if (!file) return;
+  const shelf = readShelf(await file.text().catch(() => "")); $("shelffile").value = "";
+  $("shelfnote").textContent = !shelf ? "That isn't a Goodreads library export." : shelf.length ? "" : "Nothing on it is waiting to be read. Well done.";
+  if (shelf?.length) summon("/api/shelf", { title: shelf[0].title, added: shelf[0].added, lang: lang() }, `${shelf.length === 1 ? "One book is" : `${shelf.length} books are`} waiting. The one that has waited longest is looking for your number.`);
+});
 
 // Shared from another app. It is taken out of the address at once, and waits here if the reader has to sign in first.
 const shared = new URLSearchParams(location.search);

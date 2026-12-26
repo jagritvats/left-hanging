@@ -7,3 +7,4 @@
 #ways label.quiet { margin: 1rem 0 0; text-align: center; } #clips { margin-top: 1rem; } #clips ul { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow: auto; }
 #clips li button { width: 100%; padding: .75rem 0; font: 1.05rem/1.4 "Iowan Old Style", Palatino, Georgia, serif; text-align: left; color: var(--paper); background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
 select.field { background: var(--night); }
+#sampleshelf { width: 100%; margin-top: 1rem; } #jilted .note:empty { display: none; }

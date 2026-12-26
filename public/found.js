@@ -35,3 +35,35 @@ export function readClippings(text) {
   }
   return out.reverse();
 }
+
+/** A CSV as rows of fields. A quoted field may hold commas, line breaks and doubled quotes. */
+export function readCsv(text) {
+  const t = String(text ?? "").replace(/^\uFEFF/, ""), rows = []; let row = [], field = "", quoted = false, fresh = true;
+  const next = () => { row.push(field); field = ""; fresh = true; }, end = () => { next(); if (row.length > 1 || row[0]) rows.push(row); row = []; };
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (quoted) { if (c !== '"') field += c; else if (t[i + 1] === '"') { field += c; i++; } else quoted = false; }
+    else if (c === '"' && fresh) { quoted = true; fresh = false; }
+    else if (c === ",") next();
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; end(); }
+    else { field += c; fresh = false; }
+  }
+  if (field || row.length) end();
+  return rows;
+}
+
+const dayOf = (t) => { const [, y, m, d] = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(line(t)) ?? [], at = new Date(Date.UTC(y, m - 1, d)); return y && at.getUTCMonth() === m - 1 && at.getUTCDate() === +d ? at.toISOString().slice(0, 10) : null; };
+
+/** The books still to be read in a Goodreads library export, longest wait first. Null if the file is something else. */
+export function readShelf(text) {
+  const [head = [], ...rows] = readCsv(text), [title, author, added, shelf] = ["Title", "Author", "Date Added", "Exclusive Shelf"].map((name) => head.findIndex((h) => line(h).toLowerCase() === name.toLowerCase()));
+  if ([title, added, shelf].includes(-1)) return null;
+  return rows.filter((r) => line(r[shelf]).toLowerCase() === "to-read").map((r) => ({ title: line(r[title]).replace(/\s*\([^()]*#[^()]*\)$/, "").slice(0, 80), author: line(r[author]), added: dayOf(r[added]) }))
+    .filter((b) => b.title && b.added).sort((a, b) => (a.added < b.added ? -1 : a.added > b.added ? 1 : 0));
+}
+
+/** A shelf nobody owns, for anyone who wants to be complained at. */
+export const SAMPLE_SHELF = {
+  en: 'Title,Author,Date Added,Exclusive Shelf\nEmma,Jane Austen,2018/01/02,read\nMiddlemarch,George Eliot,2021/08/30,to-read\n"Moby Dick",Herman Melville,2019/03/14,to-read\nDracula,Bram Stoker,2024/10/31,currently-reading\nWalden,Henry David Thoreau,2023/01/01,to-read\n',
+  hi: "Title,Author,Date Added,Exclusive Shelf\nपरीक्षा गुरु,लाला श्रीनिवास दास,2018/01/02,read\nसप्तसरोज,प्रेमचंद,2021/08/30,to-read\nचंद्रकांता,देवकीनंदन खत्री,2019/03/14,to-read\nअंधेर नगरी,भारतेंदु हरिश्चंद्र,2023/01/01,to-read\n",
+};

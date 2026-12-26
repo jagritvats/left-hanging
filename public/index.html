@@ -46,6 +46,15 @@
         <p id="clipnote" class="note" role="status">It is on a Kindle when you connect it by USB. The file stays here: only the highlight you choose is sent.</p>
         <div id="clips" hidden><label for="clipbook">From</label><select id="clipbook" class="field"></select><ul></ul></div>
       </details>
+      <details id="jilted" class="way">
+        <summary>The jilted shelf <small>The book you have put off longest has found your number.</small></summary>
+        <div data-own hidden>
+          <input id="shelffile" class="file" type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"><label class="quiet" for="shelffile">Choose your Goodreads export</label>
+          <p class="note">On the Goodreads website: My Books, then Import and export. The file stays here: only one title and its date are sent.</p>
+        </div>
+        <button id="sampleshelf" class="quiet">Try a sample shelf</button>
+        <p id="shelfnote" class="note" role="alert"></p>
+      </details>
     </div>
     <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
