@@ -1,5 +1,7 @@
 # Left Hanging
 
+**Try it: https://left-hanging.synpse.app** No book or password needed. Turn the sound on.
+
 Photograph the page where you stopped reading. The book phones you, reads a little aloud, and hangs up in the middle of a sentence. The rest is in the book.
 
 Next time it rings, it asks how that sentence ended and what else was on the page. Then it reads on, and hangs up again.
