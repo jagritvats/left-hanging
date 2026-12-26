@@ -3,6 +3,7 @@
   "main": "cloud.mjs",
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
+  "routes": [{ "pattern": "left-hanging.synpse.app", "custom_domain": true }],
   "preview_urls": false,
   // Every page goes through the app first, because most of them need the password.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
