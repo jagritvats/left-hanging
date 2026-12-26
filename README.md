@@ -19,6 +19,8 @@ The phone needs an https link for its microphone. Install [cloudflared](https://
 
 It makes a password if `.env` has none, starts the app, and prints a link that signs you in. Send that link to your phone and open it in Safari or Chrome. It works until you press Ctrl+C.
 
+To check only the sound, microphone and screen, `npm run pretend` runs the whole app without Sarvam or a key. In an Android emulator, `adb reverse tcp:4310 tcp:4310` makes it open at `http://localhost:4310`.
+
 What to look at, in about five minutes:
 
 1. Photograph a real page, with the table showing all round it. Does it ring?

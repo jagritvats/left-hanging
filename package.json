@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.mjs",
     "phone": "node phone.mjs",
-    "test": "node --test"
+    "pretend": "node test/pretend.mjs",
+    "test": "node --test test/*.test.mjs"
   }
 }
