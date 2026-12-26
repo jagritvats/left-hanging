@@ -26,6 +26,7 @@ test("nothing works and nothing is spent without the password", async (t) => {
   const s = await start(t, { password: "correct horse" });
   assert.match(await (await s.go("/")).text(), /Password/);
   for (const p of ["/app.js", "/api/last", "/voice/00000000000000000000000000000000.mp3"]) assert.equal((await s.go(p)).status, 401, p);
+  for (const p of ["/icon.svg", "/favicon.ico"]) assert.equal((await s.go(p)).headers.get("content-type"), "image/svg+xml", p);
   assert.equal((await s.page()).status, 401); assert.equal((await s.login("wrong")).status, 401); assert.equal((await s.go("/api/login", { method: "POST", body: "{" })).status, 401); assert.equal(s.photos(), 0);
   const ok = await s.login("correct horse"); assert.equal(ok.status, 200); assert.match(ok.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/); assert.ok(!ok.headers.get("set-cookie").includes("Secure"));
   assert.match((await s.login("correct horse", { "x-forwarded-proto": "https" })).headers.get("set-cookie"), /Secure/);

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10201d">
 <title>Left Hanging</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -42,7 +43,7 @@
     <button id="resume" class="button" hidden>Tap to go on</button>
     <div id="turn" hidden>
       <p id="listening"><span id="level"></span><span id="state">Listening</span></p>
-      <form id="typed" hidden><label for="words">Your answer</label><input id="words" maxlength="1000" autocomplete="off"><button class="button">Say it</button></form>
+      <form id="typed" hidden><label for="words">Your answer</label><input id="words" maxlength="1000" autocomplete="off" placeholder="Tap here to type"><button class="button">Say it</button></form>
       <div class="pair"><button id="done" class="quiet">Done talking</button><button id="type" class="quiet">Type instead</button></div>
     </div>
     <div class="answer"><button id="hangup" class="round red">Hang up</button></div>

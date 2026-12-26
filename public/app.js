@@ -1,7 +1,9 @@
+import { isBlurry } from "/blur.js";
+
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; };
 const audio = new Audio();
-let lock, playing = false, blurred, sound, ringing, frame, call, mic, over, look;
+let clock, lock, playing = false, blurred, sound, ringing, frame, call, mic, over, look;
 
 /** Phones only allow sound that starts from a tap, and take it away again when the camera opens. So every tap wakes it. */
 function wake() {
@@ -18,6 +20,7 @@ document.addEventListener("visibilitychange", () => {
   if (playing && audio.paused) audio.play().catch(() => {}); // the phone stopped it when the screen went dark
 });
 
+const pixels = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height);
 /** Any photo the browser can open, as a JPEG that isn't too big to send. Turned the right way up. */
 async function asJpeg(file) {
   const img = new Image();
@@ -25,22 +28,9 @@ async function asJpeg(file) {
   try {
     await img.decode();
     const draw = (side) => { const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); const x = c.getContext("2d", { willReadFrequently: side < 2000 }); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height); return c; };
-    const blurry = isBlurry(draw(1600)), jpeg = await new Promise((ok, bad) => draw(2400).toBlob((b) => (b ? ok(b) : bad()), "image/jpeg", 0.9));
+    const blurry = isBlurry(pixels(draw(1600))), jpeg = await new Promise((ok, bad) => draw(2400).toBlob((b) => (b ? ok(b) : bad()), "image/jpeg", 0.9));
     return { jpeg, blurry };
   } catch { throw new Error("This browser can't open that photo. Try a JPEG."); } finally { URL.revokeObjectURL(img.src); }
-}
-
-/** Blurred print is misread without any warning. In a sharp photo, neighbouring dots differ almost as much as neighbouring patches of dots do. */
-function isBlurry(canvas) {
-  const { width: w, height: h } = canvas, px = canvas.getContext("2d").getImageData(0, 0, w, h).data;
-  const contrast = (step) => {
-    const W = Math.floor(w / step), H = Math.floor(h / step), g = new Float32Array(W * H), steps = new Uint32Array(256);
-    for (let y = 0; y < H * step; y++) for (let x = 0; x < W * step; x++) { const i = 4 * (y * w + x); g[Math.floor(y / step) * W + Math.floor(x / step)] += (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / (step * step); }
-    for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) steps[Math.min(255, Math.round(Math.abs(g[y * W + x] - g[y * W + x - 1])))]++;
-    let left = 0.03 * H * (W - 1), v = 255; while (v > 0 && (left -= steps[v]) > 0) v--; // the strongest 3%
-    return v;
-  };
-  return contrast(1) / Math.max(1, contrast(4)) < 0.29;
 }
 
 function tone(pitches, at, length, volume) {
@@ -95,6 +85,12 @@ async function send(photo) {
 
 const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
 
+/** Runs from the first word until the line goes dead, whoever is talking. */
+function startClock() {
+  const began = Date.now(), tell = () => { const s = Math.floor((Date.now() - began) / 1000); $("clock").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  tell(); clock = setInterval(tell, 250);
+}
+
 /** A twentieth of a second of nothing. Playing it during the tap lets the real recordings play later. */
 const hush = URL.createObjectURL(new Blob([Uint8Array.from(atob("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="), (c) => c.charCodeAt(0)), new Uint8Array(400).fill(128)], { type: "audio/wav" }));
 
@@ -108,15 +104,16 @@ async function reply(step, { type, body }) {
 
 $("accept").addEventListener("click", async () => {
   audio.src = hush; audio.play().catch(() => {});
-  stopRing(); show("call"); $("captions").replaceChildren(); stayAwake();
-  const began = Date.now(), mine = (over = { yes: false });
+  stopRing(); show("call"); $("captions").replaceChildren(); $("clock").textContent = "0:00"; stayAwake();
+  const mine = (over = { yes: false });
   try {
     // Asked for now, so the question isn't interrupted by a permission box.
     if (call.asks) { session("play-and-record"); mic = await navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null); }
     if (mine.yes) { mic?.getTracks().forEach((t) => t.stop()); mic = null; return; } // hung up at the permission box
+    startClock();
     let clips = call.clips, step = call.asks, you = "";
     for (;;) {
-      for (const clip of clips) { await play(clip, began, you); if (mine.yes) return; if (clip.name !== "reading") you = ""; }
+      for (const clip of clips) { await play(clip, you); if (mine.yes) return; if (clip.name !== "reading") you = ""; }
       if (!step) break;
       const a = await listen(step); if (mine.yes) return;
       $("turn").hidden = true;
@@ -140,7 +137,7 @@ function listen(step) {
     let recorder, spare, timer, source, closed = false;
     const close = () => { closed = true; clearInterval(timer); source?.disconnect(); if (spare?.state === "recording") { spare.ondataavailable = null; spare.stop(); } $("level").style.transform = ""; };
     const answer = (x) => { $("state").textContent = "…"; reply(step, x).then(ok, bad); };
-    const typing = () => { if (closed) return; close(); if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); } $("listening").hidden = $("done").hidden = $("type").hidden = true; $("typed").hidden = false; $("words").focus(); };
+    const typing = () => { if (closed) return; close(); if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); } $("listening").hidden = $("done").hidden = $("type").hidden = true; $("typed").hidden = false; $("words").focus(); }; // Android may keep the keyboard shut just after the microphone is refused, so the box also says to tap it
     $("typed").onsubmit = (e) => { e.preventDefault(); $("typed").hidden = true; $("listening").hidden = false; answer({ type: "text/plain", body: $("words").value }); };
     $("type").onclick = typing;
     if (!type || mic?.getAudioTracks()[0]?.readyState !== "live") return typing();
@@ -185,7 +182,7 @@ function listen(step) {
 }
 
 /** Plays one recording, with its words appearing about when they are said. */
-function play(clip, began, you) {
+function play(clip, you) {
   const p = document.createElement("span"), said = document.createElement("span"), words = clip.text.split(" ");
   said.className = "you"; said.textContent = you ? `You: ${you}` : ""; $("captions").replaceChildren(said, p);
   return new Promise((done, fail) => {
@@ -193,7 +190,6 @@ function play(clip, began, you) {
       const part = audio.duration ? audio.currentTime / audio.duration : 0, upto = part * clip.text.length;
       let n = 0, len = 0; while (n < words.length && len <= upto) len += words[n++].length + 1;
       p.textContent = part ? words.slice(0, n).join(" ") : "";
-      const s = Math.floor((Date.now() - began) / 1000); $("clock").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       frame = requestAnimationFrame(tick);
     };
     const begin = () => audio.play().then(() => { $("resume").hidden = true; tick(); }, (e) => {
@@ -209,6 +205,7 @@ function play(clip, began, you) {
 /** The line goes dead: no goodbye, three flat beeps, and the unfinished sentence. */
 function quiet() {
   if (over) over.yes = true;
+  clearInterval(clock);
   playing = false; $("resume").hidden = true; cancelAnimationFrame(frame); audio.onended = audio.onerror = null; audio.pause(); session("playback");
   mic?.getTracks().forEach((t) => t.stop()); mic = null; $("turn").hidden = true;
 }
