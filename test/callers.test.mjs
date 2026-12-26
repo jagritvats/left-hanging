@@ -33,3 +33,20 @@ test("a wrong number can ring a guest again, and still says where to read on", a
   const call = (await go("/api/ringing")).json; assert.equal(call.recall, true); assert.equal(call.from.url, one.json.from.url); assert.ok(!call.next && !call.caller);
 });
 test("no passage carries a library's name or licence, and every one is cut inside a sentence", () => { for (const lang of ["en", "hi"]) for (const n of [1, 2]) { const s = strayNight(lang, n); assert.ok(s.stem && s.ending); assert.doesNotMatch(s.text, /gutenberg|\u200b|[<>&]/i); assert.doesNotMatch(s.spoken, /[.,;:!?।]$/); } });
+
+const QUOTE = "If we had a keen vision of all ordinary human life, it would be like hearing the grass grow";
+test("a highlight rings with its own first words, stops partway, and is asked about later", async (t) => {
+  const s = await start(t), go = await s.reader(), r = await go("/api/quote", { quote: `  ${QUOTE},\n`, title: "Middlemarch" }); assert.equal(r.status, 200);
+  assert.match(r.json.clips[0].text, /Middlemarch\. You underlined me/); assert.doesNotMatch(r.json.clips[0].text, /last time/); assert.ok(QUOTE.startsWith(r.json.clips[1].text) && r.json.clips[1].text.length < QUOTE.length);
+  const rest = QUOTE.slice(r.json.stem.length).trim(); assert.ok(rest && !r.text.includes(rest), "the ending was sent back"); assert.match(r.json.where, /underlined/);
+  assert.equal((await go(`/api/calls/${r.json.id}/heard`, "")).json.text, null); const me = (await go("/api/me")).json; assert.equal(me.last.title, "Middlemarch"); assert.equal(me.calls, 1);
+});
+test("a Hindi highlight is spoken in Hindi, and the model is asked only about a long one", async (t) => {
+  let asked = 0; const s = await start(t, { findPayoffs: async () => { asked++; return []; } }), go = await s.reader();
+  assert.equal((await go("/api/quote", { quote: "मासिक वेतन तो पूर्णमासी का चाँद है, जो एक दिन दिखाई देता है और फिर घटते-घटते लुप्त हो जाता है" })).json.lang, "hi"); assert.equal(asked, 0); assert.match(s.said[0][1], /आपकी किताब/);
+  assert.equal((await go("/api/quote", { quote: `${QUOTE}. `.repeat(3) })).status, 200); assert.ok(asked > 0);
+});
+test("what can't be used is refused before any voice is paid for, and guests may not send their own", async (t) => {
+  const s = await start(t), go = await s.reader(); for (const quote of ["Too short.", "", null, 7, { a: 1 }, "word ".repeat(400), "a ".repeat(12)]) assert.equal((await go("/api/quote", { quote })).status, 422, String(quote).slice(0, 20));
+  assert.equal((await go("/api/quote", "null")).status, 422); assert.equal((await go("/api/quote", "x".repeat(30_000))).status, 422); assert.equal((await (await s.guest())("/api/quote", { quote: QUOTE })).status, 403); assert.equal(s.said.length, 0);
+});

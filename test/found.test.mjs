@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MOST, readHighlight, trimTo } from "../public/found.js";
+
+const kindle = (title, by, quote) => `I thought of you when I read this quote from "${title}" by ${by} -\n\n"${quote}"\n\nStart reading this book for free: https://a.co/d/abc123`;
+test("a highlight shared from Kindle", () => {
+  assert.deepEqual(readHighlight(kindle("Middlemarch", "George Eliot", "If we had a keen vision, it would be like hearing the grass grow.")), { quote: "If we had a keen vision, it would be like hearing the grass grow.", title: "Middlemarch" });
+  assert.deepEqual(readHighlight(kindle("गोदान (Hindi Edition)", "Premchand", "पहली पंक्ति।\nदूसरी पंक्ति।").replaceAll("\n", "\r\n")), { quote: "पहली पंक्ति। दूसरी पंक्ति।", title: "गोदान (Hindi Edition)" });
+  assert.equal(readHighlight(kindle('The "Good" Book', "A. B-C", 'She said "no" and left.')).quote, 'She said "no" and left.'); assert.equal(readHighlight(kindle('The "Good" Book', "A. B-C", "x")).title, 'The "Good" Book');
+  assert.equal(readHighlight(kindle("One", "Two", "Words.").replace('"Words."', "*“Words.”*")).quote, "Words.");
+});
+test("an excerpt from Apple Books", () => {
+  assert.deepEqual(readHighlight("“It was the best of times,\nit was the worst of times.”\n\nExcerpt From\nA Tale of Two Cities\nCharles Dickens\nhttps://books.apple.com/x\nThis material may be protected by copyright."), { quote: "It was the best of times, it was the worst of times.", title: "A Tale of Two Cities" });
+});
+test("anything else is the quote", () => {
+  assert.deepEqual(readHighlight("Just a line.", "A Book"), { quote: "Just a line.", title: "A Book" }); assert.equal(readHighlight("“Just a line.” https://example.com/x").quote, "Just a line.");
+  assert.equal(readHighlight("“One,” he said. “Two.”").quote, "“One,” he said. “Two.”"); assert.deepEqual(readHighlight("https://example.com/only"), { quote: "", title: "" }); assert.deepEqual(readHighlight(undefined), { quote: "", title: "" });
+  assert.equal(readHighlight("\uFEFFक\u093C\u200bलम").quote, "क\u093Cलम"); // combining marks survive, stray invisible ones don't
+});
+test("a long one stops at a sentence, or at least at a word", () => { const long = "One two three. ".repeat(200); assert.ok(trimTo(long).length <= MOST); assert.match(trimTo(long), /three\.$/); assert.match(trimTo("word ".repeat(500)), /word$/); assert.ok(readHighlight("a".repeat(9000)).quote.length <= MOST); });
+test("a hostile share doesn't hang", () => { const t = performance.now(); readHighlight(`quote from "${'a" by '.repeat(3000)}`); readHighlight('“' + '” '.repeat(5000)); readHighlight(`quote from "a" by ${" - ".repeat(3000)}`); assert.ok(performance.now() - t < 1500, `${performance.now() - t} ms`); });

@@ -53,7 +53,7 @@ async function home(message = "") {
   const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me) return;
   const { last } = me;
-  $("form").hidden = me.guest; $("signin").hidden = !me.guest; $("last").hidden = !last;
+  $("form").hidden = me.guest; $("signin").hidden = !me.guest; for (const x of document.querySelectorAll("[data-own]")) x.hidden = me.guest; $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
   $("score").hidden = !me.asked; $("score").textContent = `You have finished ${me.right} of ${me.asked} sentence${me.asked === 1 ? "" : "s"}.`;
 }
@@ -109,7 +109,7 @@ export async function summon(path, ask, soon) {
     $("shot").hidden = true; $("soon").textContent = soon; show("wait"); stayAwake();
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(ask) }), answer = await r.json();
     if (!r.ok) throw new Error(answer.error);
-    await incoming(answer);
+    await incoming(answer); return true;
   } catch (e) { home(e instanceof TypeError ? "Lost the connection. Try again." : e.message); }
 }
 const NEXT = "It is the next night. It will ring in a moment.";
@@ -247,7 +247,7 @@ function hangUp() {
   quiet();
   const t = sound.currentTime + 0.25; for (const d of [0, 0.5, 1]) tone([425], t + d, 0.25, 0.08);
   $("stem").textContent = call.stem;
-  $("where").textContent = call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.";
+  $("where").textContent = call.where ?? (call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.");
   $("from").hidden = !call.from; if (call.from) { $("readon").textContent = `Read on: ${call.from.title}`; $("readon").href = call.from.url; $("credit").textContent = call.from.credit; $("licence").hidden = !call.from.licence; $("licence").href = call.from.licence ?? "#"; }
   $("look").hidden = !look.length;
   $("look").querySelector("ul").replaceChildren(...look.map((t) => Object.assign(document.createElement("li"), { textContent: t })));

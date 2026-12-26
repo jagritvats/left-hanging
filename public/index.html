@@ -34,6 +34,15 @@
     <div id="ways">
       <h2>Other ways it can find you</h2>
       <button id="stray" class="quiet way">Wrong number <small>No book? A stranger’s rings you by mistake.</small></button>
+      <details id="quoted" class="way" data-own hidden>
+        <summary>Paste a highlight <small>A line you once underlined wants a word.</small></summary>
+        <form id="quoteform">
+          <label for="quote">The highlight</label><textarea id="quote" class="field" rows="5" maxlength="1500" required></textarea>
+          <label for="quotetitle">Which book?</label><input id="quotetitle" class="field" maxlength="80" autocomplete="off" placeholder="Optional">
+          <button class="button">Let it ring</button>
+          <p class="note">On Android, install this page and you can share a highlight from Kindle straight to it.</p>
+        </form>
+      </details>
     </div>
     <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
