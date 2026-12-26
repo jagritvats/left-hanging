@@ -31,4 +31,19 @@ What to look at, in about five minutes:
 
 Anyone with the link can use your Sarvam credit, up to `DAILY_BUDGET` in `.env` (Rs 30 unless you change it). The budget is in rupees with GST, and starts again at midnight in India. A new call needs Rs 7 left.
 
-On a host, set `APP_PASSWORD` and `HOST=0.0.0.0`, and point `DATA_DIR` at a disk that survives restarts: it holds the calls, the recordings and what was spent today. Run one copy only.
+## On Cloudflare
+
+It fits the free plan, and the link stays the same with your computer off. One Durable Object runs the app and keeps the calls, the recordings and what was spent today. Run these in this folder. Each `secret put` asks for the value, so it is never in a file or in your shell history. The first one offers to create the Worker: say yes.
+
+    npx wrangler@4.177.0 login
+    npx wrangler@4.177.0 secret put SARVAM_API_KEY
+    npx wrangler@4.177.0 secret put APP_PASSWORD      # ten characters or more
+    npx wrangler@4.177.0 deploy                       # prints the https link
+
+The last one makes it public, behind the password. Add `#` and the password to the link and it signs you in. `DAILY_BUDGET` is in `wrangler.jsonc`; deploy again after changing it. It is counted apart from what `npm start` spends.
+
+To try the build without uploading anything, `npx wrangler@4.177.0 deploy --dry-run`. To see errors as they happen, `npx wrangler@4.177.0 tail`. To take it down, `npx wrangler@4.177.0 delete`, which also deletes the calls and recordings.
+
+## On another host
+
+Set `APP_PASSWORD` and `HOST=0.0.0.0`, and point `DATA_DIR` at a disk that survives restarts: it holds the calls, the recordings and what was spent today. Run one copy only.
