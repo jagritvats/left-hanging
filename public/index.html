@@ -42,6 +42,9 @@
           <button class="button">Let it ring</button>
           <p class="note">On Android, install this page and you can share a highlight from Kindle straight to it.</p>
         </form>
+        <input id="clipfile" class="file" type="file" accept=".txt,text/plain"><label class="quiet" for="clipfile">Choose from My Clippings.txt</label>
+        <p id="clipnote" class="note" role="status">It is on a Kindle when you connect it by USB. The file stays here: only the highlight you choose is sent.</p>
+        <div id="clips" hidden><label for="clipbook">From</label><select id="clipbook" class="field"></select><ul></ul></div>
       </details>
     </div>
     <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>

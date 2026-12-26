@@ -23,3 +23,15 @@ export function readHighlight(text, title = "") {
   const bare = t.replace(/\s*https?:\/\/\S+\s*$/i, ""), inside = /^[“"]([^“”"]+)[”"]$/.exec(bare);
   return found(inside ? inside[1] : bare, title);
 }
+
+/** Every highlight in a Kindle's "My Clippings.txt", newest first. Read by position, since the second line is in the Kindle's own language. */
+export function readClippings(text) {
+  const seen = new Set(), out = [];
+  for (const part of tidy(text).split(/^={10}[ \t]*$/m)) {
+    const [head = "", , , ...rest] = part.replace(/^\s+/, "").split("\n"), quote = line(rest.join(" ")), [, name, author] = /^(.*)\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(head) ?? [, head, ""];
+    const title = line(name) || line(head), id = `${title}\n${quote}`;
+    if (!quote || !title || seen.has(id)) continue; // a bookmark has no words
+    seen.add(id); out.push({ title, author: line(author), quote });
+  }
+  return out.reverse();
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MOST, readHighlight, trimTo } from "../public/found.js";
+import { MOST, readClippings, readHighlight, trimTo } from "../public/found.js";
 
 const kindle = (title, by, quote) => `I thought of you when I read this quote from "${title}" by ${by} -\n\n"${quote}"\n\nStart reading this book for free: https://a.co/d/abc123`;
 test("a highlight shared from Kindle", () => {
@@ -19,3 +19,14 @@ test("anything else is the quote", () => {
 });
 test("a long one stops at a sentence, or at least at a word", () => { const long = "One two three. ".repeat(200); assert.ok(trimTo(long).length <= MOST); assert.match(trimTo(long), /three\.$/); assert.match(trimTo("word ".repeat(500)), /word$/); assert.ok(readHighlight("a".repeat(9000)).quote.length <= MOST); });
 test("a hostile share doesn't hang", () => { const t = performance.now(); readHighlight(`quote from "${'a" by '.repeat(3000)}`); readHighlight('“' + '” '.repeat(5000)); readHighlight(`quote from "a" by ${" - ".repeat(3000)}`); assert.ok(performance.now() - t < 1500, `${performance.now() - t} ms`); });
+
+const clip = (head, meta, quote) => [head, meta, "", quote, "==========", ""].join("\r\n");
+test("My Clippings.txt is read by position, whatever language the Kindle is in", () => {
+  const all = readClippings("\uFEFF" + clip("Middlemarch (Eliot, George)", "- Your Highlight on page 3 | Added on Sunday, 1 March 2020", "Hearing the grass grow.") + "\uFEFF" + clip("Dune (Dune Chronicles, Book 1) (Herbert, Frank (Jr.))", "- Ihre Markierung bei Position 12", "Fear is the\r\nmind-killer.")
+    + clip("Dune (Dune Chronicles, Book 1) (Herbert, Frank (Jr.))", "- Your Bookmark on page 9", "") + clip("No Author Here", "- आपका हाइलाइट", "शब्द।") + clip("Middlemarch (Eliot, George)", "- Your Highlight on page 3 | Added later", "Hearing the grass grow."));
+  assert.deepEqual(all, [{ title: "No Author Here", author: "", quote: "शब्द।" }, { title: "Dune (Dune Chronicles, Book 1)", author: "Herbert, Frank (Jr.)", quote: "Fear is the mind-killer." }, { title: "Middlemarch", author: "Eliot, George", quote: "Hearing the grass grow." }]);
+});
+test("equals signs inside a highlight don't end it, and a cut-off or wrong file is survived", () => {
+  assert.equal(readClippings(clip("A (B)", "-", "x ========== y"))[0].quote, "x ========== y"); assert.equal(readClippings("A (B)\n- meta\n\nNo last line of equals signs")[0].quote, "No last line of equals signs"); assert.equal(readClippings(clip("(Only Brackets)", "-", "x"))[0].title, "(Only Brackets)");
+  for (const x of ["", "==========", "\n\n", "hello", undefined]) assert.deepEqual(readClippings(x), []); assert.equal(readClippings(clip("Cafe\u0301 (Z)", "-", "e\u0301"))[0].title, "Caf\u00e9");
+});

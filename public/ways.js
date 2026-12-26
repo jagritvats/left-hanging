@@ -1,13 +1,13 @@
 // The other ways a book can find you.
 import { lang, summon } from "/app.js";
-import { readHighlight } from "/found.js";
+import { readClippings, readHighlight, trimTo } from "/found.js";
 
 const $ = (id) => document.getElementById(id), SOON = "Leave the phone alone for a moment.";
 $("stray").addEventListener("click", () => summon("/api/stray", { lang: lang(), night: 1 }, SOON));
 
 /** Whatever was found is shown first, to be put right by the reader. */
 function offer({ quote, title }) {
-  $("quoted").open = true; $("quote").value = quote; $("quotetitle").value = title;
+  $("quoted").open = true; $("quote").value = trimTo(quote); $("quotetitle").value = title;
   $("quoted").scrollIntoView({ block: "start" });
 }
 $("quote").addEventListener("paste", (e) => {
@@ -19,6 +19,20 @@ $("quoteform").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (await summon("/api/quote", { quote: $("quote").value, title: $("quotetitle").value }, SOON)) { $("quoteform").reset(); $("quoted").open = false; }
 });
+
+let clippings = [];
+$("clipfile").addEventListener("change", async () => {
+  const file = $("clipfile").files[0]; if (!file) return;
+  clippings = readClippings(await file.text().catch(() => "")); $("clipfile").value = ""; $("clips").hidden = !clippings.length;
+  $("clipnote").textContent = clippings.length ? "Choose one. Only that one is sent." : "There are no highlights in that file.";
+  $("clipbook").replaceChildren(...[...new Set(clippings.map((c) => c.title))].map((t) => new Option(t))); listClips();
+});
+function listClips() {
+  $("clips").querySelector("ul").replaceChildren(...clippings.filter((c) => c.title === $("clipbook").value).slice(0, 200).map((c) => {
+    const li = document.createElement("li"), b = Object.assign(document.createElement("button"), { type: "button", textContent: c.quote }); b.onclick = () => offer(c); li.append(b); return li;
+  }));
+}
+$("clipbook").addEventListener("change", listClips);
 
 // Shared from another app. It is taken out of the address at once, and waits here if the reader has to sign in first.
 const shared = new URLSearchParams(location.search);
