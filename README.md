@@ -14,6 +14,8 @@ Other ways it can find you:
 
 Files are read in the browser. Only the highlight, or one title and its date, is sent.
 
+It can ring every night at a time you choose, wherever you are. If you skip a night it mentions it, once, and after five it stops. The first page keeps the sentences you finished.
+
 Needs Node 22 or newer and a [Sarvam](https://sarvam.ai) key. Nothing to install.
 
     cp .env.example .env    # then put your key in .env
@@ -40,6 +42,12 @@ What to look at, in about five minutes:
 5. Lock the phone while it is reading, then unlock it. Does it carry on?
 
 Anyone with the link can use your Sarvam credit, up to `DAILY_BUDGET` in `.env` (Rs 30 unless you change it). The budget is in rupees with GST, and starts again at midnight in India. A new call needs Rs 7 left.
+
+### When it rings later
+
+The call comes as a notification, through the push service of the phone's own browser. A page can't ring like the phone app does: on Android it makes one notification sound, doesn't light the screen, and is silent once opened until you tap Answer. If the page is still open somewhere, that page rings too.
+
+An iPhone only allows this from the Home Screen: Share, Add to Home Screen, and open it there. That copy is separate from Safari, so it starts with no calls. Anywhere else, "Put it in my calendar" gives a file that repeats every night, with a link that makes the book ring.
 
 ## On Cloudflare
 

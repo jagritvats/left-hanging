@@ -30,7 +30,9 @@
     </form>
     <p id="error" role="alert"></p>
     <button id="anyway" class="quiet" hidden>Use it anyway</button>
+    <div id="kept" hidden></div>
     <p id="score" class="note" hidden></p>
+    <div id="nightly" class="nightly" hidden></div>
     <p id="signin" class="note" hidden>Have the password? <a href="/login">Use your own book</a>.</p>
     <div id="ways">
       <h2>Other ways it can find you</h2>
@@ -57,7 +59,7 @@
         <p id="shelfnote" class="note" role="alert"></p>
       </details>
     </div>
-    <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
+    <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them. So are the time you asked it to ring and your browser’s address for that.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
 
   <section id="wait" hidden>
@@ -91,11 +93,22 @@
     <div id="from" hidden><a id="readon" target="_blank" rel="noopener"></a><p class="note"><span id="credit"></span> <a id="licence" target="_blank" rel="noopener">Licence</a></p></div>
     <div id="look" hidden><p>Worth another look, from last time:</p><ul></ul></div>
     <div id="book" hidden><button id="turnpage" class="button"></button><p id="pagetext" hidden></p></div>
-    <button id="tomorrow" class="button" hidden>Skip to tomorrow’s call</button>
-    <div id="later"><p>Shall it ring you?</p><div class="pair"><button class="quiet" data-in="minute">In a minute</button><button class="quiet" data-in="evening">Tonight at 9</button><button class="quiet" data-in="morning">Tomorrow at 9</button></div><p id="set" role="status"></p></div>
+    <button id="tomorrow" class="quiet" hidden>Skip to tomorrow’s call</button>
+    <div id="later" class="nightly"></div>
     <button id="again" class="quiet">Back to the start</button>
   </section>
 </main>
+<template id="nights">
+  <p class="state" role="status"></p>
+  <p class="why note"></p>
+  <form class="every"><label>Every night at <input type="time" value="21:00" required></label><button class="ringme button">Ring me</button></form>
+  <div class="manage pair"><button type="button" class="change quiet">Change</button><button type="button" class="off quiet">Turn off</button></div>
+  <div class="once"><button type="button" class="quiet" data-in="minute">In a<br>minute</button><button type="button" class="quiet" data-in="evening">Tonight<br>at 9 pm</button><button type="button" class="quiet" data-in="morning">Tomorrow<br>at 9 am</button></div>
+  <p class="said note" role="status"></p>
+  <button type="button" class="calendar link">Put it in my calendar</button>
+</template>
+<script type="module" src="/nightly.js"></script>
+<script type="module" src="/kept.js"></script>
 <script type="module" src="/app.js"></script>
 <script type="module" src="/ways.js"></script>
 </body>

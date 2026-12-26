@@ -70,3 +70,7 @@ test("when a stranger's book rings again, it asks about its own sentence and not
   const { prepareRecall } = await import("../lib/prepare.mjs"), { prepareStray } = await import("../lib/callers.mjs"), said = [], voice = async (x) => said.push(x);
   for (const lang of ["en", "hi", "hin"]) { const last = await prepareStray({ lang, night: 1 }, { voice }); said.length = 0; await prepareRecall(last, { voice }); assert.ok(said.some((x) => x.includes(last.ending)), lang); assert.ok(!/lighthouse|लाइटहाउस/i.test(said.join(" ")), lang); }
 });
+test("every language has a word for a skipped night, and the voice gets its own spelling", async () => {
+  const { LANGUAGES } = await import("../lib/lines.mjs"), keys = (x) => Object.keys(x).filter((k) => !["code", "voice", "aloud"].includes(k)).sort();
+  for (const [lang, say] of Object.entries(LANGUAGES)) { assert.deepEqual(keys(say), keys(LANGUAGES.en), lang); if (say.aloud) assert.deepEqual(keys(say.aloud), keys(LANGUAGES.en), `${lang} aloud`); }
+});
