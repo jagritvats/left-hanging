@@ -10,7 +10,8 @@
   "durable_objects": { "bindings": [{ "name": "BOOK", "class_name": "Book" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Book"] }],
   // The most it may spend on Sarvam in a day, in rupees with GST, and how much of that guests may use to have their answers judged.
-  "vars": { "DAILY_BUDGET": "30", "GUEST_BUDGET": "15" },
+  // PUBLIC_URL is where Twilio finds the app during a real phone call.
+  "vars": { "DAILY_BUDGET": "30", "GUEST_BUDGET": "15", "PUBLIC_URL": "https://left-hanging.synpse.app" },
   // Names only. The values are set with "wrangler secret put" and are never in this repo.
   "secrets": { "required": ["SARVAM_API_KEY", "APP_PASSWORD"] },
   "observability": { "enabled": true }

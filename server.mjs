@@ -7,6 +7,7 @@ import * as app from "./lib/app.mjs";
 import * as sarvam from "./lib/sarvam.mjs";
 import { createBudget } from "./lib/budget.mjs";
 import { diskStore } from "./lib/disk.mjs";
+import { twilioFrom } from "./lib/phone.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,7 +23,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!(perDay > 0)) quit("DAILY_BUDGET must be a number of rupees, such as 30.");
   const data = process.env.DATA_DIR || path.join(here, "data"), store = diskStore(data), budget = createBudget({ perDay, store }), guests = createBudget({ perDay: Number(process.env.GUEST_BUDGET || 15), store, folder: "guests" });
   sarvam.countAgainst(budget);
-  const server = createApp({ ...sarvam, data, budget, guests, password });
+  const server = createApp({ ...sarvam, data, budget, guests, password, twilio: twilioFrom(process.env), origin: process.env.PUBLIC_URL });
   setInterval(() => server.ringDue().catch((e) => console.error(e.message)), 15_000);
   server.listen(port, host, () => console.log(`Left Hanging is on http://localhost:${port}. Password ${password ? "on" : "off, this computer only"}. Rs ${budget.spent().toFixed(2)} of Rs ${perDay} used today.`));
 }

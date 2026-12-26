@@ -4,6 +4,7 @@ import { handleAsNodeRequest } from "cloudflare:node";
 import { createApp } from "./lib/app.mjs";
 import { createBudget } from "./lib/budget.mjs";
 import * as sarvam from "./lib/sarvam.mjs";
+import { twilioFrom } from "./lib/phone.mjs";
 
 const cloudStore = (sql) => {
   sql.exec("CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, data BLOB NOT NULL)");
@@ -22,7 +23,7 @@ export class Book extends DurableObject {
     const store = cloudStore(ctx.storage.sql), budget = createBudget({ perDay: Number(env.DAILY_BUDGET), store }), guests = createBudget({ perDay: Number(env.GUEST_BUDGET) || 0, store, folder: "guests" });
     sarvam.countAgainst(budget);
     const page = async (name) => Buffer.from(await (await env.ASSETS.fetch(`https://pages/${name}`)).arrayBuffer());
-    this.app = createApp({ ...sarvam, store, page, budget, guests, password: env.APP_PASSWORD, onRing: (at) => this.wakeAt(at) });
+    this.app = createApp({ ...sarvam, store, page, budget, guests, password: env.APP_PASSWORD, twilio: twilioFrom(env), origin: env.PUBLIC_URL, onRing: (at) => this.wakeAt(at) });
     this.app.listen(0); // not a real port, only how a request finds this app
   }
   async wakeAt(at) { const set = await this.ctx.storage.getAlarm(); if (set === null || at < set) await this.ctx.storage.setAlarm(at); }

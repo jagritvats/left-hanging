@@ -53,7 +53,7 @@ async function home(message = "") {
   const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me) return;
   const { last } = me;
-  $("form").hidden = me.guest; $("signin").hidden = !me.guest; $("last").hidden = !last;
+  $("form").hidden = me.guest; $("signin").hidden = !me.guest; $("myphone").hidden = !me.phone; $("rang").textContent = ""; $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
   $("score").hidden = !me.asked; $("score").textContent = `You have finished ${me.right} of ${me.asked} sentence${me.asked === 1 ? "" : "s"}.`;
 }
@@ -112,6 +112,13 @@ async function sample(night, speaks) {
   } catch (e) { home(e instanceof TypeError ? "Lost the connection. Try again." : e.message); }
 }
 $("sample").addEventListener("click", () => sample(1, lang()));
+/** A real call, to the owner's own number. The page never learns the number. */
+$("myphone").addEventListener("click", async (e) => {
+  const night = e.target.dataset?.night, all = $("myphone").querySelectorAll("button"); if (!night) return;
+  const say = (t) => { $("rang").textContent = t; }; for (const b of all) b.disabled = true; say("…");
+  try { const r = await fetch(`/api/phone?lang=${lang()}&night=${night}`, { method: "POST" }); say(r.ok ? "Your phone will ring in a moment." : (await r.json()).error); }
+  catch { say("Lost the connection. Your phone may still ring."); } finally { for (const b of all) b.disabled = false; }
+});
 $("tomorrow").addEventListener("click", () => sample(2, call.lang));
 
 const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
