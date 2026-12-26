@@ -34,17 +34,17 @@ for (const lang of Object.keys(LANGUAGES)) test(`night one reads and hangs up mi
   const s = await start(t); assert.equal((await s.reader("/api/me", "GET")).phone, true); assert.equal((await s.reader(`/api/phone?lang=${lang}&night=1`)).status, 200);
   const c = s.call(); assert.equal(c.To, TWILIO.to); assert.equal(c.From, TWILIO.from); assert.equal(c.TimeLimit, "120"); assert.equal(c.Record, undefined);
   const r = await s.twilio(c.Url); assert.equal(r.status, 200); assert.match(r.type, /^text\/xml/); assert.match(r.text, /^<\?xml version="1\.0" encoding="UTF-8"\?><Response><Play>[^<]+<\/Play><Play>[^<]+<\/Play><Hangup\/><\/Response>$/);
-  const [hello, read] = await Promise.all(plays(r.text).map(s.hear)), { spoken, ending } = sampleNight(lang, 1);
-  assert.equal(hello.type, "audio/mpeg"); assert.ok(hello.text.includes(sampleNight(lang, 1).title)); assert.equal(read.text, `sound of ${spoken}`); assert.ok(!read.text.includes(ending));
+  const [hello, read] = await Promise.all(plays(r.text).map(s.hear)), { spoken, ending, title } = sampleNight(lang, 1, true); // as the voice is given it
+  assert.equal(hello.type, "audio/mpeg"); assert.ok(hello.text.includes(title)); assert.equal(read.text, `sound of ${spoken}`); assert.ok(!read.text.includes(ending));
   assert.equal((await s.twilio(c.Url)).text, r.text, "asking twice changes nothing");
 });
 for (const lang of Object.keys(LANGUAGES)) test(`night two asks, listens, answers and reads on in ${lang}`, async (t) => {
-  const s = await start(t); await s.reader(`/api/phone?lang=${lang}&night=2`); const { ending } = sampleNight(lang, 1), c = s.call(), ask = await s.twilio(c.Url);
+  const s = await start(t); await s.reader(`/api/phone?lang=${lang}&night=2`); const { ending } = sampleNight(lang, 1, true), c = s.call(), ask = await s.twilio(c.Url);
   assert.match(ask.text, new RegExp(`<Response><Gather input="speech" language="${LANGUAGES[lang].code}" speechModel="experimental_conversations" speechTimeout="2" [^>]*actionOnEmptyResult="true"[^>]*><Play>[^<]+</Play></Gather><Hangup/></Response>`));
   const [opening] = plays(ask.text); assert.ok(!(await s.hear(opening)).text.includes(ending)); assert.equal((await s.hear(opening.replace("/opening/", "/yes/"))).status, 404);
   const action = /action="([^"]+)"/.exec(ask.text)[1], said = lang === "hi" ? "ताज़े पैरों के निशान" : "fresh footprints & more", [a, b] = await Promise.all([s.twilio(action, { SpeechResult: said }), s.twilio(action, { SpeechResult: said })]);
   assert.match(a.text, /<Response>(<Play>[^<]+<\/Play>){3}<Hangup\/><\/Response>$/); assert.equal(b.text, a.text); assert.equal((await s.twilio(action, { SpeechResult: "other" })).text, a.text); assert.equal(s.judged.length, 1, "judged once"); assert.equal(s.judged[0].said, said);
-  const heard = await Promise.all(plays(a.text).map(s.hear)); assert.ok(heard[0].text.includes(ending)); assert.equal(heard[2].text, `sound of ${sampleNight(lang, 2).spoken}`);
+  const heard = await Promise.all(plays(a.text).map(s.hear)); assert.ok(heard[0].text.includes(ending)); assert.equal(heard[2].text, `sound of ${sampleNight(lang, 2, true).spoken}`);
 });
 test("the ending goes nowhere before the answer", async (t) => {
   const s = await start(t); await s.reader("/api/phone?lang=en&night=2"); const ask = await s.twilio(s.call().Url), { ending } = sampleNight("en", 1);
