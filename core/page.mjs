@@ -37,19 +37,23 @@ const join = (paragraphs) => paragraphs.reduce((all, p) => (!all ? p : all + (en
 export function readResults(results) {
   const page = results.documents?.[0]?.pages?.[0];
   const blocks = [...(page?.blocks ?? [])].sort((a, b) => a.reading_order - b.reading_order).filter((b) => b.text?.trim());
-  const body = blocks.filter((b) => !NOT_READ_ALOUD.test(b.layout_tag));
+  const all = blocks.filter((b) => !NOT_READ_ALOUD.test(b.layout_tag)), edge = (page?.image_width ?? 0) * 0.01, size = (list) => list.reduce((n, b) => n + b.text.length, 0);
+  // Print that runs into the side of the photo is a strip of the facing page, or a page that was cut off. Words there are guesses.
+  const left = (b) => b.coordinates.x1 <= edge, right = (b) => b.coordinates.x2 >= page.image_width - edge, body = all.filter((b) => !left(b) && !right(b));
+  const cutOff = size(body) < size(all) * 0.65 ? (size(all.filter(left)) > size(all.filter(right)) ? "left" : "right") : null;
+  if (cutOff) return { text: "", pages: [{ number: null, from: 0 }], cutOff };
   const numbers = blocks.filter((b) => MARGIN.test(b.layout_tag)).map((b) => ({ x: middle(b), n: printedNumber(b) })).filter((x) => x.n != null);
   const text = (list) => join(list.map((b) => tidy(b.text)));
 
   const fold = page && findFold(body, numbers, page);
   if (fold == null) return { text: text(body), pages: [{ number: numbers[0]?.n ?? null, from: 0 }] };
 
-  const left = text(body.filter((b) => middle(b) < fold)), right = text(body.filter((b) => middle(b) >= fold));
+  const one = text(body.filter((b) => middle(b) < fold)), two = text(body.filter((b) => middle(b) >= fold));
   let l = numbers.find((x) => x.x < fold)?.n ?? null, r = numbers.find((x) => x.x >= fold)?.n ?? null;
   if (l == null && r != null) l = r - 1;
   if (r == null && l != null) r = l + 1;
-  const both = join([left, right]);
-  return { text: both, pages: [{ number: l, from: 0 }, { number: r, from: both.length - right.length }] };
+  const both = join([one, two]);
+  return { text: both, pages: [{ number: l, from: 0 }, { number: r, from: both.length - two.length }] };
 }
 
 /** The printed number of the page that holds this character. */

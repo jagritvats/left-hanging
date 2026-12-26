@@ -1,7 +1,22 @@
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; };
 const audio = new Audio();
-let sound, ringing, frame, call, mic, over, look;
+let lock, playing = false, blurred, sound, ringing, frame, call, mic, over, look;
+
+/** Phones only allow sound that starts from a tap, and take it away again when the camera opens. So every tap wakes it. */
+function wake() {
+  sound ??= new AudioContext();
+  if (sound.state !== "running") sound.resume().catch(() => {});
+}
+document.addEventListener("click", wake, true);
+/** On an iPhone this decides whether the ring ignores the silent switch, and whether the microphone and the voice can take turns. */
+const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* older phones */ } };
+const stayAwake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not allowed, or low battery */ } };
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !$("home").hidden) return;
+  stayAwake(); sound?.resume().catch(() => {});
+  if (playing && audio.paused) audio.play().catch(() => {}); // the phone stopped it when the screen went dark
+});
 
 /** Any photo the browser can open, as a JPEG that isn't too big to send. Turned the right way up. */
 async function asJpeg(file) {
@@ -9,11 +24,23 @@ async function asJpeg(file) {
   img.src = URL.createObjectURL(file);
   try {
     await img.decode();
-    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad()), "image/jpeg", 0.9));
+    const draw = (side) => { const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); const x = c.getContext("2d", { willReadFrequently: side < 2000 }); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height); return c; };
+    const blurry = isBlurry(draw(1600)), jpeg = await new Promise((ok, bad) => draw(2400).toBlob((b) => (b ? ok(b) : bad()), "image/jpeg", 0.9));
+    return { jpeg, blurry };
   } catch { throw new Error("This browser can't open that photo. Try a JPEG."); } finally { URL.revokeObjectURL(img.src); }
+}
+
+/** Blurred print is misread without any warning. In a sharp photo, neighbouring dots differ almost as much as neighbouring patches of dots do. */
+function isBlurry(canvas) {
+  const { width: w, height: h } = canvas, px = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const contrast = (step) => {
+    const W = Math.floor(w / step), H = Math.floor(h / step), g = new Float32Array(W * H), steps = new Uint32Array(256);
+    for (let y = 0; y < H * step; y++) for (let x = 0; x < W * step; x++) { const i = 4 * (y * w + x); g[Math.floor(y / step) * W + Math.floor(x / step)] += (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / (step * step); }
+    for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) steps[Math.min(255, Math.round(Math.abs(g[y * W + x] - g[y * W + x - 1])))]++;
+    let left = 0.03 * H * (W - 1), v = 255; while (v > 0 && (left -= steps[v]) > 0) v--; // the strongest 3%
+    return v;
+  };
+  return contrast(1) / Math.max(1, contrast(4)) < 0.29;
 }
 
 function tone(pitches, at, length, volume) {
@@ -30,7 +57,8 @@ function ring() {
 const stopRing = () => { clearInterval(ringing); navigator.vibrate?.(0); };
 
 async function home(message = "") {
-  show("home"); $("error").textContent = message; $("photo").value = "";
+  show("home"); $("error").textContent = message; $("anyway").hidden = true; $("photo").value = "";
+  lock?.release().catch(() => {}); lock = null;
   const last = await fetch("/api/last").then((r) => (r.status === 401 ? location.reload() : r.json())).catch(() => null);
   $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
@@ -41,11 +69,18 @@ $("form").addEventListener("submit", (e) => e.preventDefault());
 $("photo").addEventListener("change", async () => {
   const file = $("photo").files[0];
   if (!file) return;
-  sound ??= new AudioContext(); sound.resume(); // allowed now, because of the tap
-  $("error").textContent = "";
+  wake(); $("error").textContent = ""; $("anyway").hidden = true;
   try {
-    const photo = await asJpeg(file);
-    $("shot").src = URL.createObjectURL(photo); show("wait");
+    const { jpeg, blurry } = await asJpeg(file);
+    if (!blurry) return await send(jpeg);
+    await home("That photo looks blurred. Hold still, tap the page to focus, and try again."); blurred = jpeg; $("anyway").hidden = false;
+  } catch (e) { home(e.message); }
+});
+$("anyway").addEventListener("click", () => send(blurred));
+
+async function send(photo) {
+  try {
+    $("shot").src = URL.createObjectURL(photo); show("wait"); stayAwake();
     const r = await fetch(`/api/page?title=${encodeURIComponent($("title").value)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: photo });
     if (r.status === 401) return location.reload();
     const answer = await r.json();
@@ -54,27 +89,36 @@ $("photo").addEventListener("change", async () => {
     await fetchClips(answer.clips);
     call = answer; look = [];
     for (const c of document.querySelectorAll(".caller")) c.textContent = call.title || "Your book";
-    show("ring"); ring(); $("accept").focus();
-  } catch (e) { home(e instanceof TypeError ? "Couldn't reach the app. Is it still running?" : e.message); }
-});
+    session("playback"); show("ring"); ring(); $("accept").focus();
+  } catch (e) { home(e instanceof TypeError ? "Lost the connection. Keep this page open until it rings, and try again." : e.message); }
+}
 
 const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
 
+/** A twentieth of a second of nothing. Playing it during the tap lets the real recordings play later. */
+const hush = URL.createObjectURL(new Blob([Uint8Array.from(atob("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="), (c) => c.charCodeAt(0)), new Uint8Array(400).fill(128)], { type: "audio/wav" }));
+
+/** What the book makes of an answer, with its reply ready to play. A dropped connection gets one more try. */
+async function reply(step, { type, body }) {
+  const post = () => fetch(`/api/calls/${call.id}/${step}`, { method: "POST", headers: { "content-type": type }, body });
+  const r = await post().catch(() => new Promise((ok) => setTimeout(ok, 800)).then(post)), a = await r.json();
+  if (!r.ok) throw new Error(a.error);
+  await fetchClips(a.clips); return a;
+}
+
 $("accept").addEventListener("click", async () => {
-  stopRing(); show("call"); $("captions").replaceChildren();
+  audio.src = hush; audio.play().catch(() => {});
+  stopRing(); show("call"); $("captions").replaceChildren(); stayAwake();
   const began = Date.now(), mine = (over = { yes: false });
   try {
     // Asked for now, so the question isn't interrupted by a permission box.
-    if (call.asks) mic = await navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null);
+    if (call.asks) { session("play-and-record"); mic = await navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null); }
+    if (mine.yes) { mic?.getTracks().forEach((t) => t.stop()); mic = null; return; } // hung up at the permission box
     let clips = call.clips, step = call.asks, you = "";
     for (;;) {
       for (const clip of clips) { await play(clip, began, you); if (mine.yes) return; if (clip.name !== "reading") you = ""; }
       if (!step) break;
-      const heard = await listen(); if (mine.yes) return;
-      $("state").textContent = "…";
-      const r = await fetch(`/api/calls/${call.id}/${step}`, { method: "POST", headers: { "content-type": heard.type }, body: heard.body });
-      const a = await r.json(); if (!r.ok) throw new Error(a.error);
-      await fetchClips(a.clips); if (mine.yes) return;
+      const a = await listen(step); if (mine.yes) return;
       $("turn").hidden = true;
       you = a.said; clips = a.clips; step = a.next; look = a.look;
     }
@@ -83,36 +127,59 @@ $("accept").addEventListener("click", async () => {
   } catch (e) { if (!mine.yes) { quiet(); home(e instanceof TypeError ? "The call was cut off. Try again." : e.message); } }
 });
 
-/** The reader's turn. Ends after a pause, on "Done talking", or when they type instead. */
-function listen() {
-  $("turn").hidden = false; $("typed").hidden = true; $("words").value = ""; $("done").hidden = $("type").hidden = $("listening").hidden = false; $("state").textContent = "Listening";
-  return new Promise((ok) => {
-    const type = globalThis.MediaRecorder && ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
-    let recorder, timer, finished = false;
-    const finish = (x) => { if (finished) return; finished = true; clearInterval(timer); $("level").style.transform = ""; ok(x); };
-    const typing = () => { clearInterval(timer); if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); } $("listening").hidden = $("done").hidden = $("type").hidden = true; $("typed").hidden = false; $("words").focus(); };
-    $("typed").onsubmit = (e) => { e.preventDefault(); $("typed").hidden = true; $("listening").hidden = false; finish({ type: "text/plain", body: $("words").value }); };
-    $("type").onclick = typing;
-    if (!mic || !type) return typing();
+const PAUSE = { ask: 700, end: 1700 }; // after this much quiet, start judging; after this much, the turn is over
 
-    const parts = [], source = sound.createMediaStreamSource(mic), meter = sound.createAnalyser(), wave = new Float32Array(1024);
-    meter.fftSize = 1024; source.connect(meter);
-    recorder = new MediaRecorder(mic, { mimeType: type });
-    let spoke = 0, loud = 0, floor = 0.01;
-    recorder.ondataavailable = (e) => parts.push(e.data);
-    // Silence is sent as nothing at all, so there's nothing to mishear.
-    recorder.onstop = () => { source.disconnect(); finish({ type, body: spoke ? new Blob(parts, { type }) : new Blob([], { type }) }); };
-    recorder.start();
+/**
+ * The reader's turn. Ends after a pause, on "Done talking", or when they type instead.
+ * What was said so far is judged at the first short pause. If they go on, that is thrown away; if not, the reply is ready sooner.
+ */
+function listen(step) {
+  $("turn").hidden = false; $("typed").hidden = true; $("words").value = ""; $("done").hidden = $("type").hidden = $("listening").hidden = false; $("state").textContent = "Listening";
+  return new Promise((ok, bad) => {
+    const type = globalThis.MediaRecorder && ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
+    let recorder, spare, timer, source, closed = false;
+    const close = () => { closed = true; clearInterval(timer); source?.disconnect(); if (spare?.state === "recording") { spare.ondataavailable = null; spare.stop(); } $("level").style.transform = ""; };
+    const answer = (x) => { $("state").textContent = "…"; reply(step, x).then(ok, bad); };
+    const typing = () => { if (closed) return; close(); if (recorder?.state === "recording") { recorder.onstop = null; recorder.stop(); } $("listening").hidden = $("done").hidden = $("type").hidden = true; $("typed").hidden = false; $("words").focus(); };
+    $("typed").onsubmit = (e) => { e.preventDefault(); $("typed").hidden = true; $("listening").hidden = false; answer({ type: "text/plain", body: $("words").value }); };
+    $("type").onclick = typing;
+    if (!type || mic?.getAudioTracks()[0]?.readyState !== "live") return typing();
+    mic.getAudioTracks()[0].onended = typing; // another call, or the phone took the microphone back
+
+    const parts = [], meter = sound.createAnalyser(), wave = new Float32Array(1024), soFar = () => new Blob(parts, { type });
+    source = sound.createMediaStreamSource(mic); meter.fftSize = 1024; source.connect(meter);
+    recorder = new MediaRecorder(mic, { mimeType: type, audioBitsPerSecond: 48_000 });
+    let spoke = 0, loud = 0, floor = 0.01, alive = false, early = null, tries = 0;
+    // An iPhone can't hand over half a recording. There, a second recorder is finished off at the first pause instead.
+    const whole = type === "audio/mp4"; spare = whole ? new MediaRecorder(mic, { mimeType: type, audioBitsPerSecond: 48_000 }) : null;
+    const judge = () => {
+      early = { heardAt: loud };
+      if (!whole) return recorder.requestData();
+      const mine = early; mine.result = new Promise((done) => { spare.ondataavailable = (e) => done(reply(step, { type, body: e.data }).catch(() => null)); }); spare.stop();
+    };
+    recorder.ondataavailable = (e) => { parts.push(e.data); if (!whole && early && !early.result) early.result = reply(step, { type, body: soFar() }).catch(() => null); };
+    recorder.onstop = async () => {
+      if (closed) return; close();
+      // Silence is sent as nothing at all, so there's nothing to mishear.
+      if (!spoke) return answer({ type, body: new Blob([], { type }) });
+      const ready = early?.heardAt === loud ? await early.result : null;
+      ready?.said ? ok(ready) : answer({ type, body: soFar() });
+    };
+    recorder.start(); spare?.start();
     const began = Date.now(), stop = () => { $("state").textContent = "…"; if (recorder.state === "recording") recorder.stop(); };
     $("done").onclick = () => { spoke ||= 1; stop(); };
     timer = setInterval(() => {
       meter.getFloatTimeDomainData(wave);
       const level = Math.sqrt(wave.reduce((a, x) => a + x * x, 0) / wave.length), now = Date.now();
       $("level").style.transform = `scale(${1 + Math.min(1.5, level * 12)})`;
+      alive ||= level > 0;
+      if (now - began > 28_000) return stop();
+      // A meter that shows nothing at all is broken, not quiet. The recording may be fine, so the reader says when they're done.
+      if (!alive) { if (now - began > 1500 && !spoke) { spoke = 1; $("state").textContent = "Listening. Tap “Done talking” when you finish."; } return; }
       if (now - began < 300) floor = Math.min(0.03, Math.max(floor, level * 1.5));
-      else if (level > Math.max(0.015, floor)) { loud = now; spoke ||= now; }
-      if (spoke ? now - loud > 1700 : now - began > 9000) stop();
-      if (now - began > 28_000) stop();
+      else if (level > Math.max(0.015, floor)) { loud = now; if (spoke <= 1) spoke = now; }
+      if (spoke > 1 && loud && now - loud > PAUSE.ask && early?.heardAt !== loud && tries < (whole ? 1 : 4) && recorder.state === "recording") { tries++; judge(); }
+      if (loud ? now - loud > PAUSE.end : now - began > 9000) stop();
     }, 80);
   });
 }
@@ -129,16 +196,20 @@ function play(clip, began, you) {
       const s = Math.floor((Date.now() - began) / 1000); $("clock").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       frame = requestAnimationFrame(tick);
     };
-    audio.onended = () => { cancelAnimationFrame(frame); done(); };
-    audio.onerror = fail; audio.src = clip.url;
-    audio.play().then(tick, fail);
+    const begin = () => audio.play().then(() => { $("resume").hidden = true; tick(); }, (e) => {
+      if (e.name !== "NotAllowedError") return e.name === "AbortError" ? undefined : fail(e);
+      $("resume").hidden = false; $("resume").onclick = begin; // the phone wants another tap
+    });
+    audio.onended = () => { playing = false; cancelAnimationFrame(frame); done(); };
+    audio.onerror = () => fail(new Error("The sound couldn't play. Try again.")); audio.src = clip.url; playing = true;
+    begin();
   });
 }
 
 /** The line goes dead: no goodbye, three flat beeps, and the unfinished sentence. */
 function quiet() {
   if (over) over.yes = true;
-  cancelAnimationFrame(frame); audio.onended = audio.onerror = null; audio.pause();
+  playing = false; $("resume").hidden = true; cancelAnimationFrame(frame); audio.onended = audio.onerror = null; audio.pause(); session("playback");
   mic?.getTracks().forEach((t) => t.stop()); mic = null; $("turn").hidden = true;
 }
 function hangUp() {

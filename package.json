@@ -6,6 +6,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node server.mjs",
+    "phone": "node phone.mjs",
     "test": "node --test"
   }
 }

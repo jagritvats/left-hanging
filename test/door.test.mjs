@@ -70,8 +70,8 @@ test("every kind of Sarvam call is counted, and refused calls are free", async (
   reply = { audios: ["AA=="] }; assert.equal(await cost(() => sarvam.speak("x".repeat(1000))), 2.36);
   reply = { choices: [], usage: { prompt_tokens: 1000, completion_tokens: 1000 } }; assert.equal(await cost(() => sarvam.findPayoffs("x")), 0.0413);
   reply = { answers: {}, usage: { input_tokens: 1000 } }; assert.equal(await cost(() => sarvam.judgeEnding({})), 0.0047);
-  reply = { transcript: "x" }; assert.equal(await cost(() => sarvam.listen(Buffer.from("x"), "audio/webm")), 0.2891);
-  reply = { job_id: "1", status: "completed" }; assert.equal(await cost(() => sarvam.readPhoto(Buffer.from("x"), "image/jpeg")), 1.18);
+  reply = { transcript: "x" }; assert.equal(await cost(() => sarvam.listen(Buffer.alloc(30_000), "audio/webm")), 0.0964);
+  reply = { job_id: "1", status: "completed" }; assert.equal(await cost(() => sarvam.readPhoto(Buffer.from("x"), "image/jpeg")), 0.59);
   status = 400; assert.equal(await cost(() => sarvam.speak("x".repeat(1000))), 0);
   status = 200; globalThis.fetch = async () => { throw new Error("cut off"); }; assert.equal(await cost(() => sarvam.speak("x".repeat(1000))), 2.36);
 });

@@ -13,7 +13,7 @@ import { createDoor } from "./lib/door.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FILES = { "/": ["index.html", "text/html; charset=utf-8"], "/app.js": ["app.js", "text/javascript"], "/style.css": ["style.css", "text/css"], "/login.js": ["login.js", "text/javascript"] };
 const ANYONE = ["/style.css", "/login.js"];
-const WHOLE_CALL = 6; // rupees left before a new call starts, so that one that starts can finish
+const WHOLE_CALL = 7; // rupees left before a new call starts, so that one that starts can finish
 const SAFE = { "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer", "content-security-policy": "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 const MAX_PHOTO = 10 * 1024 * 1024, MAX_SOUND = 3 * 1024 * 1024;
 const SOUNDS = ["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];

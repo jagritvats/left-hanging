@@ -20,6 +20,7 @@
       <input id="photo" type="file" accept="image/*">
     </form>
     <p id="error" role="alert"></p>
+    <button id="anyway" class="quiet" hidden>Use it anyway</button>
   </section>
 
   <section id="wait" hidden>
@@ -38,6 +39,7 @@
   <section id="call" hidden>
     <p class="who"><span class="caller"></span><small id="clock">0:00</small></p>
     <p id="captions" aria-live="polite"></p>
+    <button id="resume" class="button" hidden>Tap to go on</button>
     <div id="turn" hidden>
       <p id="listening"><span id="level"></span><span id="state">Listening</span></p>
       <form id="typed" hidden><label for="words">Your answer</label><input id="words" maxlength="1000" autocomplete="off"><button class="button">Say it</button></form>

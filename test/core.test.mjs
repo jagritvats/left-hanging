@@ -20,6 +20,11 @@ test("a missing number is worked out from the facing page", () => {
   assert.deepEqual(r.pages.map((p) => p.number), [4, 5]);
 });
 test("two columns on one upright page stay one page", () => assert.equal(readResults(photo(1200, 1600, ["page-number", "9", 590, 610], ["paragraph", "One.", 100, 550], ["paragraph", "Two.", 650, 1100])).pages.length, 1));
+test("a page cut off at the side is refused, a strip of the facing page is ignored", () => {
+  assert.equal(readResults(photo(620, 1600, ["paragraph", "After a short stay there with", 205, 620])).cutOff, "right");
+  const r = readResults(photo(1400, 1600, ["paragraph", "ds of li", 0, 130], ["paragraph", "The whole of this page can be seen, from one side to the other.", 260, 1290]));
+  assert.equal(r.text, "The whole of this page can be seen, from one side to the other."); assert.equal(r.cutOff, undefined);
+});
 test("chapter numbers are not page numbers, and an empty photo is survived", () => {
   assert.equal(readResults(photo(1200, 1600, ["header", "Chapter 4", 100, 300], ["paragraph", "Hm.", 100, 900])).pages[0].number, null);
   assert.equal(readResults({}).text, "");
