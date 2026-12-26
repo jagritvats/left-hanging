@@ -23,7 +23,9 @@ const app = createApp({
   data, speak: async (text) => hum(text), findPayoffs: async () => [], findIdeas: async () => [], checkTrue: async () => [],
   readPhoto: async (photo, type) => { say("photo", type, photo.length, "bytes"); await wait(1500); return { documents: [{ pages: [{ image_width: 100, image_height: 150, blocks: [{ layout_tag: "paragraph", text: TEXT, reading_order: 1, coordinates: { x1: 10, x2: 90 } }] }] }] }; },
   listen: async (sound, type) => { const file = path.join(data, `heard-${++heard}.${type.split("/")[1]}`); writeFileSync(file, sound); say("heard", type, sound.length, "bytes, kept in", file); await wait(1000); return `a recording of ${sound.length} bytes`; },
+  markIdeas: async (ideas) => Object.fromEntries(ideas.map((i) => [i.id, "got"])), checkIdeas: async (ideas) => Object.fromEntries(ideas.map((i) => [i.id, "got"])),
   judgeEnding: async ({ said }) => { say("answer:", said); return { choice: "yes", probabilities: { yes: 0.9 } }; },
 });
 app.on("request", (req, res) => res.on("finish", () => { if (req.url.startsWith("/api/")) say(req.method, req.url, res.statusCode); }));
+setInterval(() => app.ringDue().catch((e) => console.error(e.message)), 5000);
 app.listen(port, "127.0.0.1", () => console.log(`Pretend Left Hanging is on http://localhost:${port}. Nothing is sent to Sarvam.`));

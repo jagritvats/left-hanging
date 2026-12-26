@@ -26,7 +26,7 @@ const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
 test("without the password there is only the sample, and no photo is read", async (t) => {
   const s = await start(t, { password: "correct horse" });
   const first = await s.go("/"), guest = cookieOf(first); assert.match(await (await s.go("/login")).text(), /Password/);
-  assert.equal((await s.go("/", { cookie: guest })).headers.get("set-cookie"), null, "a guest stays the same guest"); assert.equal((await s.page(guest)).status, 403);
+  assert.equal(cookieOf(await s.go("/", { cookie: guest })).split(".")[0], guest.split(".")[0], "a guest stays the same guest, for another thirty days"); assert.equal((await s.page(guest)).status, 403);
   for (const p of ["/api/me", "/voice/00000000000000000000000000000000.mp3"]) assert.equal((await s.go(p)).status, 401, p);
   for (const p of ["/icon.svg", "/favicon.ico"]) assert.equal((await s.go(p)).headers.get("content-type"), "image/svg+xml", p);
   assert.equal((await s.page()).status, 401); assert.equal((await s.login("wrong")).status, 401); assert.equal((await s.go("/api/login", { method: "POST", body: "{" })).status, 401); assert.equal(s.photos(), 0);
