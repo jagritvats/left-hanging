@@ -4,15 +4,17 @@ const NOT_READ_ALOUD = /header|footer|page-number|title|table|image|figure|capti
 const MARGIN = /header|footer|page-number/i;
 
 const middle = (b) => (b.coordinates.x1 + b.coordinates.x2) / 2;
-const tidy = (t) => t.replace(/(\p{L})-\n(?=\p{Ll})/gu, "$1").replace(/\s+/g, " ").trim();
+/** Lines into one paragraph. A Hindi word keeps its hyphen, since most are printed with one. Old print puts a space or a bar where the danda goes, and numbers its verses. */
+const tidy = (t) => t.replace(/(\p{L})-\n(?=\p{Ll})/gu, "$1").replace(/([\u0900-\u097f]-)\n(?=[\u0900-\u097f])/g, "$1").replace(/\s+/g, " ")
+  .replace(/(?<=[\u0900-\u097f]["”’')]?) ?(\|\|?)/g, (_, bar) => (bar === "|" ? "।" : "॥")).replace(/ +(?=[।॥])/g, "").replace(/॥ ?[\d०-९]+ ?॥/g, "॥").trim();
 const endsSentence = (t) => /[.!?…।॥]["”’')\]]*$/.test(t);
 
 function printedNumber(block) {
-  const text = block.text.trim();
-  const alone = /^\W*(\d{1,4})\W*$/.exec(text);
+  const text = block.text.trim().replace(/[०-९]/g, (d) => d.charCodeAt(0) - 0x966);
+  const alone = /^[^\p{L}\p{N}]*(\d{1,4})[^\p{L}\p{N}]*$/u.exec(text);
   if (alone) return Number(alone[1]);
-  // "4 PLUTARCH'S CAESAR" has its number at the edge. "Chapter 4" does not count.
-  if (/chapter|part|book|volume|section/i.test(text)) return null;
+  // "4 PLUTARCH'S CAESAR" has its number at the edge. "Chapter 4" and "अध्याय 4" do not count.
+  if (/chapter|part|book|volume|section|अध्याय|भाग|खंड|खण्ड|पुस्तक|प्रकरण|परिच्छेद|सर्ग|adhyay|bhaag/i.test(text)) return null;
   const edge = /^(\d{1,4})\s|\s(\d{1,4})$/.exec(text);
   return edge ? Number(edge[1] ?? edge[2]) : null;
 }
@@ -31,8 +33,8 @@ function findFold(body, numbers, page) {
   return null;
 }
 
-/** Joins paragraphs, letting a sentence run on across a break. */
-const join = (paragraphs) => paragraphs.reduce((all, p) => (!all ? p : all + (endsSentence(all) || !/^\p{Ll}/u.test(p) ? "\n\n" : " ") + p), "");
+/** Joins paragraphs, letting a sentence run on across a break. Hindi has no small letters to show it, only the missing danda. */
+const join = (paragraphs) => paragraphs.reduce((all, p) => (!all ? p : all + (endsSentence(all) || !/^[\p{Ll}\p{Lo}]/u.test(p) ? "\n\n" : " ") + p), "");
 
 export function readResults(results) {
   const page = results.documents?.[0]?.pages?.[0];
