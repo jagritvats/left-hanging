@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="Your book rings, reads to you, and hangs up mid-sentence.">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/ways.css">
 </head>
 <body>
 <main>
@@ -31,6 +32,31 @@
     <button id="anyway" class="quiet" hidden>Use it anyway</button>
     <p id="score" class="note" hidden></p>
     <p id="signin" class="note" hidden>Have the password? <a href="/login">Use your own book</a>.</p>
+    <div id="ways">
+      <h2>Other ways it can find you</h2>
+      <button id="stray" class="quiet way">Wrong number <small>No book? A stranger’s rings you by mistake.</small></button>
+      <details id="quoted" class="way" data-own hidden>
+        <summary>Paste a highlight <small>A line you once underlined wants a word.</small></summary>
+        <form id="quoteform">
+          <label for="quote">The highlight</label><textarea id="quote" class="field" rows="5" maxlength="1500" required></textarea>
+          <label for="quotetitle">Which book?</label><input id="quotetitle" class="field" maxlength="80" autocomplete="off" placeholder="Optional">
+          <button class="button">Let it ring</button>
+          <p class="note">On Android, install this page and you can share a highlight from Kindle straight to it.</p>
+        </form>
+        <input id="clipfile" class="file" type="file" accept=".txt,text/plain"><label class="quiet" for="clipfile">Choose from My Clippings.txt</label>
+        <p id="clipnote" class="note" role="status">It is on a Kindle when you connect it by USB. The file stays here: only the highlight you choose is sent.</p>
+        <div id="clips" hidden><label for="clipbook">From</label><select id="clipbook" class="field"></select><ul></ul></div>
+      </details>
+      <details id="jilted" class="way">
+        <summary>The jilted shelf <small>The book you have put off longest has found your number.</small></summary>
+        <div data-own hidden>
+          <input id="shelffile" class="file" type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"><label class="quiet" for="shelffile">Choose your Goodreads export</label>
+          <p class="note">On the Goodreads website: My Books, then Import and export. The file stays here: only one title and its date are sent.</p>
+        </div>
+        <button id="sampleshelf" class="quiet">Try a sample shelf</button>
+        <p id="shelfnote" class="note" role="alert"></p>
+      </details>
+    </div>
     <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
 
@@ -62,6 +88,7 @@
   <section id="dead" hidden>
     <p id="stem"></p>
     <p id="where" class="lead"></p>
+    <div id="from" hidden><a id="readon" target="_blank" rel="noopener"></a><p class="note"><span id="credit"></span> <a id="licence" target="_blank" rel="noopener">Licence</a></p></div>
     <div id="look" hidden><p>Worth another look, from last time:</p><ul></ul></div>
     <div id="book" hidden><button id="turnpage" class="button"></button><p id="pagetext" hidden></p></div>
     <button id="tomorrow" class="button" hidden>Skip to tomorrow’s call</button>
@@ -70,5 +97,6 @@
   </section>
 </main>
 <script type="module" src="/app.js"></script>
+<script type="module" src="/ways.js"></script>
 </body>
 </html>

@@ -14,5 +14,6 @@
   "vars": { "DAILY_BUDGET": "30", "GUEST_BUDGET": "15", "PUBLIC_URL": "https://left-hanging.synpse.app" },
   // Names only. The values are set with "wrangler secret put" and are never in this repo.
   "secrets": { "required": ["SARVAM_API_KEY", "APP_PASSWORD"] },
-  "observability": { "enabled": true }
+  // Errors are logged, but not each request: a shared highlight is in its address.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

@@ -53,7 +53,7 @@ async function home(message = "") {
   const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me) return;
   const { last } = me;
-  $("form").hidden = me.guest; $("signin").hidden = !me.guest; $("myphone").hidden = !me.phone; $("rang").textContent = ""; $("last").hidden = !last;
+  $("form").hidden = me.guest; $("signin").hidden = !me.guest; for (const x of document.querySelectorAll("[data-own]")) x.hidden = me.guest; $("myphone").hidden = !me.phone; $("rang").textContent = ""; $("last").hidden = !last;
   if (last) { $("last").textContent = `… ${last.tail} …`; if (!$("title").value) $("title").value = last.title; }
   $("score").hidden = !me.asked; $("score").textContent = `You have finished ${me.right} of ${me.asked} sentence${me.asked === 1 ? "" : "s"}.`;
 }
@@ -69,7 +69,7 @@ else home().then(answerRinging);
 navigator.serviceWorker?.register("/sw.js").catch(() => {});
 navigator.serviceWorker?.addEventListener("message", answerRinging);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) answerRinging(); });
-const lang = () => document.querySelector("[name=lang]:checked").value;
+export const lang = () => document.querySelector("[name=lang]:checked").value;
 $("form").addEventListener("submit", (e) => e.preventDefault());
 
 $("photo").addEventListener("change", async () => {
@@ -99,18 +99,21 @@ async function incoming(next) {
   // The recordings are here before it rings, so the call never stalls.
   await fetchClips(next.clips);
   call = next; look = []; after = null;
-  for (const c of document.querySelectorAll(".caller")) c.textContent = call.title || "Your book";
+  for (const c of document.querySelectorAll(".caller")) c.textContent = call.caller || call.title || "Your book";
   session("playback"); stopRing(); show("ring"); ring(); $("accept").focus();
 }
 
-async function sample(night, speaks) {
+/** A call that needs no photo. */
+export async function summon(path, ask, soon) {
   try {
-    $("shot").hidden = true; $("soon").textContent = night === 1 ? "You left this book open last night. It will ring in a moment." : "It is the next night. It will ring in a moment."; show("wait"); stayAwake();
-    const r = await fetch(`/api/sample?lang=${speaks}&night=${night}`, { method: "POST" }), answer = await r.json();
+    $("shot").hidden = true; $("soon").textContent = soon; show("wait"); stayAwake();
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(ask) }), answer = await r.json();
     if (!r.ok) throw new Error(answer.error);
-    await incoming(answer);
+    await incoming(answer); return true;
   } catch (e) { home(e instanceof TypeError ? "Lost the connection. Try again." : e.message); }
 }
+const NEXT = "It is the next night. It will ring in a moment.";
+const sample = (night, speaks) => summon(`/api/sample?lang=${speaks}&night=${night}`, null, night === 1 ? "You left this book open last night. It will ring in a moment." : NEXT);
 $("sample").addEventListener("click", () => sample(1, lang()));
 /** A real call, to the owner's own number. The page never learns the number. */
 $("myphone").addEventListener("click", async (e) => {
@@ -119,7 +122,7 @@ $("myphone").addEventListener("click", async (e) => {
   try { const r = await fetch(`/api/phone?lang=${lang()}&night=${night}`, { method: "POST" }); say(r.ok ? "Your phone will ring in a moment." : (await r.json()).error); }
   catch { say("Lost the connection. Your phone may still ring."); } finally { for (const b of all) b.disabled = false; }
 });
-$("tomorrow").addEventListener("click", () => sample(2, call.lang));
+$("tomorrow").addEventListener("click", () => (call.next ? summon(call.next.path, call.next.ask, NEXT) : sample(2, call.lang)));
 
 const fetchClips = (clips) => Promise.all(clips.map(async (c) => { const s = await fetch(c.src); if (!s.ok) throw new Error("The recording didn't arrive. Try again."); c.url = URL.createObjectURL(await s.blob()); }));
 
@@ -251,7 +254,8 @@ function hangUp() {
   quiet();
   const t = sound.currentTime + 0.25; for (const d of [0, 0.5, 1]) tone([425], t + d, 0.25, 0.08);
   $("stem").textContent = call.stem;
-  $("where").textContent = call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.";
+  $("where").textContent = call.where ?? (call.page ? `The rest is on page ${call.page}.` : "The rest is in the book.");
+  $("from").hidden = !call.from; if (call.from) { $("readon").textContent = `Read on: ${call.from.title}`; $("readon").href = call.from.url; $("credit").textContent = call.from.credit; $("licence").hidden = !call.from.licence; $("licence").href = call.from.licence ?? "#"; }
   $("look").hidden = !look.length;
   $("look").querySelector("ul").replaceChildren(...look.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $("book").hidden = $("tomorrow").hidden = $("later").hidden = true; $("pagetext").hidden = true; $("turnpage").hidden = false; $("set").textContent = "";
@@ -259,8 +263,8 @@ function hangUp() {
   const ended = call;
   after?.then((r) => {
     if (!r || call !== ended) return;
-    if (r.text) { $("turnpage").textContent = `Turn to page ${call.page}`; $("book").hidden = false; pageText = r.text; }
-    $("tomorrow").hidden = call.sample !== 1; $("later").hidden = false;
+    if (r.text) { $("turnpage").textContent = call.page ? `Turn to page ${call.page}` : "Turn the page"; $("book").hidden = false; pageText = r.text; }
+    $("tomorrow").hidden = call.sample !== 1 && !call.next; $("later").hidden = false;
   });
 }
 let pageText = "";

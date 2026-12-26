@@ -6,6 +6,14 @@ Next time it rings, it asks how that sentence ended and what else was on the pag
 
 It speaks English, Hindi or Hinglish, and you can answer in any of them, whichever it speaks. A Hinglish page may be printed in English letters or in Devanagari. `node --env-file=.env eval/marking.mjs` checks that it marks answers fairly in all three, for about Rs 0.30.
 
+Other ways it can find you:
+
+- **Wrong number** (रॉन्ग नंबर), for people with no book. A stranger's book rings by mistake: Sherlock Holmes in English, or Premchand's नमक का दारोगा in Hindi. Both are out of copyright. The Hindi text is from [Hindi Wikisource](https://hi.wikisource.org/wiki/सप्तसरोज/नमक_का_दारोगा), CC BY-SA 4.0, with the spelling brought up to date.
+- **A highlight.** Paste a line you underlined, share a highlight from Kindle to the installed app on Android, or choose one from a Kindle's `My Clippings.txt`.
+- **The jilted shelf.** Choose your Goodreads library export, and the book that has waited longest rings to complain. There is a sample shelf too.
+
+Files are read in the browser. Only the highlight, or one title and its date, is sent.
+
 Needs Node 22 or newer and a [Sarvam](https://sarvam.ai) key. Nothing to install.
 
     cp .env.example .env    # then put your key in .env
