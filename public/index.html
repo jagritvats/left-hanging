@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="Your book rings, reads to you, and hangs up mid-sentence.">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/ways.css">
 </head>
 <body>
 <main>
@@ -30,6 +31,10 @@
     <button id="anyway" class="quiet" hidden>Use it anyway</button>
     <p id="score" class="note" hidden></p>
     <p id="signin" class="note" hidden>Have the password? <a href="/login">Use your own book</a>.</p>
+    <div id="ways">
+      <h2>Other ways it can find you</h2>
+      <button id="stray" class="quiet way">Wrong number <small>No book? A stranger’s rings you by mistake.</small></button>
+    </div>
     <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
 
@@ -61,6 +66,7 @@
   <section id="dead" hidden>
     <p id="stem"></p>
     <p id="where" class="lead"></p>
+    <div id="from" hidden><a id="readon" target="_blank" rel="noopener"></a><p class="note"><span id="credit"></span> <a id="licence" target="_blank" rel="noopener">Licence</a></p></div>
     <div id="look" hidden><p>Worth another look, from last time:</p><ul></ul></div>
     <div id="book" hidden><button id="turnpage" class="button"></button><p id="pagetext" hidden></p></div>
     <button id="tomorrow" class="button" hidden>Skip to tomorrow’s call</button>
@@ -69,5 +75,6 @@
   </section>
 </main>
 <script type="module" src="/app.js"></script>
+<script type="module" src="/ways.js"></script>
 </body>
 </html>
