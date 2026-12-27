@@ -2,13 +2,15 @@
 
 export const LENGTH = { min: 25, max: 140 }; // words read aloud on a first call, about a minute at most
 
-const SMALL = new Set("a an the of to in on at by for from with into upon as and or but nor so if that which who whom whose than then when while is are was were be been being am had has have do did does not no it its he him his she her they them their we us our you your i me my this these those there here all any some very would could should will shall may might must can".split(" "));
-const LEANS = new Set("a an the of to by with but was were had that because found only and into his her their for".split(" "));
-const ABBREVIATED = /(?:\b(?:Mr|Mrs|Ms|Dr|St|Rev|Hon|Prof|Capt|Col|Gen|Lt|Sr|Jr|vs|etc|No|Vol|Ch)|\b[A-Z])\.$/;
+const key = (w) => w.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{M}\p{N}]|\u093c/gu, "").replace(/\u0901/g, "\u0902"); // a dot under a Hindi letter, or a moon over it, is printed or not as the book likes
+const keys = (list) => new Set(list.split(" ").map(key));
+// English, Hindi, and Hindi in English letters
+const SMALL = keys("a an the of to in on at by for from with into upon as and or but nor so if that which who whom whose than then when while is are was were be been being am had has have do did does not no it its he him his she her they them their we us our you your i me my this these those there here all any some very would could should will shall may might must can का की के को से में पर ने कि और या तो भी ही है हैं था थी थे हो हुआ हुई हुए एक यह वह ये वे इस उस इन उन जो न नहीं कर गया गई गए मैं हम आप तुम अपने अपनी अपना ka ki ke ko se mein par ne aur ya toh bhi hai hain tha thi thay ho hua hui hue ek yeh ye woh wo us un jo na nahin nahi kar gaya gayi gaye main hum aap tum apne apni apna");
+const LEANS = keys("a an the of to by with but was were had that because found only and into his her their for का की के को से में ने कि और पर सिर्फ़ किसी उसके उसकी उसका अपने अपनी ka ki ke ko se mein ne aur sirf kisi uske uski uska apne apni");
+const ABBREVIATED = /(?:\b(?:Mr|Mrs|Ms|Dr|St|Rev|Hon|Prof|Capt|Col|Gen|Lt|Sr|Jr|vs|etc|No|Vol|Ch|Smt|Shri|Pt)|\b[A-Z]|(?<![\p{L}\p{M}])(?:डॉ|डा|पं|प्रो|श्री|सुश्री|स्व|कु|मो|रु|सं|ई|पू|बी|सी|डी|एफ|एच|जे|के|एल|एम|एन|ओ|पी|आर|एस|टी|वी))\.$/u; // not जी or आई, which also end sentences
 
-const key = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const pauses = (w) => /[,;:.!?…—–]["”’')\]]*$/.test(w);
-const finished = (t) => /[.!?…]["”’')\]]*$/.test(t);
+const pauses = (w) => /[,;:.!?…।॥—–-]["”’')\]]*$/.test(w);
+const finished = (t) => /[.!?…।॥]["”’')\]]*$/.test(t);
 
 export const wordsOf = (text) => [...text.matchAll(/[^\s—–]+[—–]*|[—–]+/g)].map((m) => ({ raw: m[0], key: key(m[0]), start: m.index, end: m.index + m[0].length }));
 

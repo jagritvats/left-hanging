@@ -8,4 +8,4 @@ async function enter(password) {
 $("login").addEventListener("submit", (e) => { e.preventDefault(); enter($("password").value); });
 // A link from "npm run phone" carries the password after the #, where only this page can see it.
 const given = location.hash.slice(1);
-if (given) { history.replaceState(null, "", "/"); enter(decodeURIComponent(given)); }
+if (given) { history.replaceState(null, "", "/login"); enter(decodeURIComponent(given)); }

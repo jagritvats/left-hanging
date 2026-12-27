@@ -6,15 +6,23 @@
 <meta name="theme-color" content="#10201d">
 <title>Left Hanging</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="description" content="Your book rings, reads to you, and hangs up mid-sentence.">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/ways.css">
 </head>
 <body>
 <main>
   <section id="home">
     <h1>Left Hanging</h1>
-    <p class="lead">Photograph the page where you stopped. Your book will ring, read to you, and hang up mid-sentence.</p>
+    <p class="lead">Your book rings, reads to you, and hangs up mid-sentence. The next night it asks how that sentence ended.</p>
+    <fieldset id="langs"><legend>The book speaks</legend><label><input type="radio" name="lang" value="en" checked> English</label><label lang="hi"><input type="radio" name="lang" value="hi"> हिन्दी</label><label><input type="radio" name="lang" value="hin"> Hinglish</label></fieldset>
+    <div id="try"><button id="sample" class="button">Try it with our page</button><p class="note">No book needed. Two short calls, about three minutes.</p></div>
+    <div id="myphone" class="note" hidden><div class="pair"><button class="quiet" data-night="1">Ring my real phone</button><button class="quiet" data-night="2">Ring it the next night</button></div><p id="rang" role="status"></p></div>
     <p id="last" hidden></p>
-    <form id="form">
+    <form id="form" hidden>
+      <h2>Or use your own book</h2>
       <label for="title">Which book?</label>
       <input id="title" maxlength="80" autocomplete="off" placeholder="Optional">
       <label class="button" for="photo">Photograph the page</label>
@@ -22,11 +30,41 @@
     </form>
     <p id="error" role="alert"></p>
     <button id="anyway" class="quiet" hidden>Use it anyway</button>
+    <div id="kept" hidden></div>
+    <p id="score" class="note" hidden></p>
+    <div id="nightly" class="nightly" hidden></div>
+    <p id="signin" class="note" hidden>Have the password? <a href="/login">Use your own book</a>.</p>
+    <div id="ways">
+      <h2>Other ways it can find you</h2>
+      <button id="stray" class="quiet way">Wrong number <small>No book? A stranger’s rings you by mistake.</small></button>
+      <details id="quoted" class="way" data-own hidden>
+        <summary>Paste a highlight <small>A line you once underlined wants a word.</small></summary>
+        <form id="quoteform">
+          <label for="quote">The highlight</label><textarea id="quote" class="field" rows="5" maxlength="1500" required></textarea>
+          <label for="quotetitle">Which book?</label><input id="quotetitle" class="field" maxlength="80" autocomplete="off" placeholder="Optional">
+          <button class="button">Let it ring</button>
+          <p class="note">On Android, install this page and you can share a highlight from Kindle straight to it.</p>
+        </form>
+        <input id="clipfile" class="file" type="file" accept=".txt,text/plain"><label class="quiet" for="clipfile">Choose from My Clippings.txt</label>
+        <p id="clipnote" class="note" role="status">It is on a Kindle when you connect it by USB. The file stays here: only the highlight you choose is sent.</p>
+        <div id="clips" hidden><label for="clipbook">From</label><select id="clipbook" class="field"></select><ul></ul></div>
+      </details>
+      <details id="jilted" class="way">
+        <summary>The jilted shelf <small>The book you have put off longest has found your number.</small></summary>
+        <div data-own hidden>
+          <input id="shelffile" class="file" type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"><label class="quiet" for="shelffile">Choose your Goodreads export</label>
+          <p class="note">On the Goodreads website: My Books, then Import and export. The file stays here: only one title and its date are sent.</p>
+        </div>
+        <button id="sampleshelf" class="quiet">Try a sample shelf</button>
+        <p id="shelfnote" class="note" role="alert"></p>
+      </details>
+    </div>
+    <details id="privacy"><summary>What it keeps</summary><p>Photos and your voice go to Sarvam, which reads the page and hears your answer. Neither is kept here. The words of the page and of your answers are, until you delete them. So are the time you asked it to ring and your browser’s address for that.</p><button id="forget" class="quiet">Delete my calls</button><p id="forgot" role="status"></p></details>
   </section>
 
   <section id="wait" hidden>
     <img id="shot" alt="Your photo of the page">
-    <p role="status">Put the book down. It will ring in a moment.</p>
+    <p id="soon" role="status">Put the book down. It will ring in a moment.</p>
   </section>
 
   <section id="ring" hidden>
@@ -52,10 +90,26 @@
   <section id="dead" hidden>
     <p id="stem"></p>
     <p id="where" class="lead"></p>
+    <div id="from" hidden><a id="readon" target="_blank" rel="noopener"></a><p class="note"><span id="credit"></span> <a id="licence" target="_blank" rel="noopener">Licence</a></p></div>
     <div id="look" hidden><p>Worth another look, from last time:</p><ul></ul></div>
-    <button id="again" class="button">Photograph another page</button>
+    <div id="book" hidden><button id="turnpage" class="button"></button><p id="pagetext" hidden></p></div>
+    <button id="tomorrow" class="quiet" hidden>Skip to tomorrow’s call</button>
+    <div id="later" class="nightly"></div>
+    <button id="again" class="quiet">Back to the start</button>
   </section>
 </main>
+<template id="nights">
+  <p class="state" role="status"></p>
+  <p class="why note"></p>
+  <form class="every"><label>Every night at <input type="time" value="21:00" required></label><button class="ringme button">Ring me</button></form>
+  <div class="manage pair"><button type="button" class="change quiet">Change</button><button type="button" class="off quiet">Turn off</button></div>
+  <div class="once"><button type="button" class="quiet" data-in="minute">In a<br>minute</button><button type="button" class="quiet" data-in="evening">Tonight<br>at 9 pm</button><button type="button" class="quiet" data-in="morning">Tomorrow<br>at 9 am</button></div>
+  <p class="said note" role="status"></p>
+  <button type="button" class="calendar link">Put it in my calendar</button>
+</template>
+<script type="module" src="/nightly.js"></script>
+<script type="module" src="/kept.js"></script>
 <script type="module" src="/app.js"></script>
+<script type="module" src="/ways.js"></script>
 </body>
 </html>

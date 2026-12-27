@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { settleEnding, settlePage, namesOn } from "../core/mark.mjs";
 import { answer } from "../lib/answer.mjs";
-import { chooseIdeas, tailOf } from "../lib/prepare.mjs";
+import { chooseIdeas } from "../lib/prepare.mjs";
+import { tailOf } from "../lib/tail.mjs";
 
 const pick = (choice, p) => ({ choice, probabilities: { [choice]: p } });
 const ideas = [{ id: "i1", idea: "One." }, { id: "i2", idea: "Two." }];
